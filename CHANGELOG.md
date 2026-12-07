@@ -21,7 +21,14 @@
 
 - Lần đầu chạy thử thêm tệp, Git bị chặn khi ghi chỉ mục. Đã cấp quyền ghi cho thư mục .git và chạy lại thành công.
 
+### Tiếp nhận yêu cầu nghiệp vụ 1.0
+
+- Đọc và lưu nguyên bản bảy tệp Markdown từ ZIP của Kiệt vào `docs/`. Đã so sánh từng byte với bản trong ZIP và rà soát nội dung trước khi chuẩn bị đưa vào Git cục bộ.
+- Đối chiếu phạm vi chi nhánh Túy Loan với quy tắc dự án. Rà soát phép tính giả lập T01–T03, chưa chạy kiểm thử ứng dụng.
+- Ghi nhận các điểm còn chờ duyệt về kỳ lũy kế, tồn đầu kỳ, giá vốn, kỳ bán, quyền quản lý, điều chỉnh tồn và mẫu số tỷ suất chênh lệch.
+- Git yêu cầu cấp lại quyền ghi chỉ mục trong phiên hiện tại.
+
 ### Đang chờ
 
-- Tài liệu yêu cầu nghiệp vụ từ Kiệt.
+- Kiệt phê duyệt kế hoạch kỹ thuật trước khi bắt đầu lập trình.
 - Kết nối kho GitHub Private khi Kiệt tạo hoặc cung cấp kho.

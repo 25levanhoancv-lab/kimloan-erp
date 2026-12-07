@@ -25,7 +25,9 @@ Các công cụ chạy từ thư mục `tools/` của dự án. Để gọi bằ
 ## Trạng thái ngày 07/12/2026
 
 - Đã chuẩn bị môi trường và tài liệu quản lý dự án.
-- Chưa nhận tài liệu nghiệp vụ, chưa chốt phạm vi tính năng và chưa bắt đầu lập trình website.
+- Đã nhận và đối chiếu đủ bảy tài liệu nghiệp vụ phiên bản 1.0 trong `docs/`. Phạm vi chỉ gồm chi nhánh Túy Loan.
+- Chờ Kiệt phê duyệt kế hoạch kỹ thuật. Chưa bắt đầu lập trình và chưa triển khai online.
+- Giữ nguyên công thức tài chính 1.0. Tỷ suất khuyến mãi và mất hàng chờ Kiệt phê duyệt mẫu số.
 - Git cục bộ đã được khởi tạo trên nhánh `main`. Chưa kết nối GitHub.
 - Để dữ liệu nghiệp vụ thật trong `private-data/` và giữ thông tin bảo mật bên ngoài mã nguồn. Xem danh sách tệp Git chuẩn bị lưu trước mỗi commit.
 - Quy tắc làm việc nằm trong `AGENTS.md`. Lịch sử phát triển và lỗi được ghi trong `CHANGELOG.md`.
