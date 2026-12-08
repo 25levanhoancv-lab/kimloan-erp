@@ -1,10 +1,10 @@
+import { hasSameOrigin } from '../../../lib/request-origin';
 import { changePassword, currentUser, signOut } from '../../../server/auth';
 import { check, StockError } from '../../../server/stock-input';
 
 export async function POST(request: Request) {
   try {
-    const host = request.headers.get('host');
-    check(host && request.headers.get('origin') === 'http://' + host,'Yêu cầu không hợp lệ.',403);
+    check(hasSameOrigin(request.headers),'Yêu cầu không hợp lệ.',403);
     const account=await currentUser();
     check(account,'Vui lòng đăng nhập.',401);
     const data=await request.json();

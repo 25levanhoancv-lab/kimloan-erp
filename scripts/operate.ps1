@@ -113,6 +113,7 @@ try {
   $env:KIMLOAN_DB_USER='kimloan_operating'
   $env:KIMLOAN_DB_PASSWORD=Read-ProtectedSecret ([IO.File]::ReadAllText((Join-Path $store 'operation-database.dpapi')))
   $env:KIMLOAN_DIST_DIR='.next-business-ui'
+  $env:KIMLOAN_HTTPS_HOST='kimloan-tuyloan.duckdns.org'
   $env:NEXT_TELEMETRY_DISABLED='1'
   try {
     $stamp=Get-Date -Format yyyyMMdd-HHmmss-fff

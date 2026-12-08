@@ -1,3 +1,4 @@
+import { hasSameOrigin } from '../../../lib/request-origin';
 import { currentUser } from '../../../server/auth';
 import { changeFinance, expenseBreakdown, expenseOverview, financeHistory, financeList, revenueTotal, voidExpense } from '../../../server/finance';
 import { check, record, StockError } from '../../../server/stock-input';
@@ -52,8 +53,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const host = request.headers.get('host');
-    check(host && request.headers.get('origin') === 'http://' + host,'Yêu cầu không hợp lệ.',403);
+    check(hasSameOrigin(request.headers),'Yêu cầu không hợp lệ.',403);
     const actor = await currentUser();
     check(actor,'Tài khoản chưa có quyền ghi dữ liệu tài chính.',403);
     const body=record(await request.json());

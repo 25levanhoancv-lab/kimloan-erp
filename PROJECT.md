@@ -97,3 +97,8 @@ Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. D
 - Tính lợi nhuận và Tổng quan dùng chung phạm vi và công thức. Chênh lệch giữa doanh thu ngày và kỳ đã chốt được trình bày tại mục đối soát.
 
 - Báo cáo lợi nhuận áp dụng phạm vi chi phí do chủ dự án xác nhận. Báo cáo kỳ 1 gồm nhóm đầu tư ban đầu đã bàn giao, các kỳ sau tính chi phí phát sinh thuộc kỳ.
+
+## Truy cập ERP từ xa
+- Cấu hình dự kiến dùng Caddy trên TCP 443 với xác thực chứng chỉ ACME qua TLS. DNS công cộng phải trỏ tới IP ngoài của modem và đường truyền phải nhận kết nối đến.
+- Caddy ghi đè Host và thông tin HTTPS khi chuyển yêu cầu tới ERP trên loopback. Endpoint tích hợp cục bộ bị chặn ở Caddy. PostgreSQL chỉ phục vụ trên loopback.
+- Chỉ mở cổng sau khi được phê duyệt; nghiệm thu từ mạng di động trước khi chia sẻ đường dẫn. Duy trì lối tắt cục bộ để mở ERP và sao lưu.

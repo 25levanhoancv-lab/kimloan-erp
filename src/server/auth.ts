@@ -1,9 +1,10 @@
 import 'server-only';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { database } from './db';
+import { requestOrigin } from '../lib/request-origin';
 
 const derive = promisify(scrypt);
 const cookieName = 'kimloan_session';
@@ -15,6 +16,8 @@ function digest(token: string) {
 }
 
 export async function signIn(username: string, password: string) {
+  const origin = requestOrigin(await headers());
+  if (!origin) return false;
   const result = await database().query<Account & { password_hash: string }>(
     'SELECT id, display_name, role, password_hash FROM users WHERE username = $1 AND active', [username],
   );
@@ -33,7 +36,7 @@ export async function signIn(username: string, password: string) {
   if(session.rowCount!==1) return false;
   (await cookies()).set(cookieName, token, {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: duration,
-    secure: process.env.KIMLOAN_SECURE_COOKIES === '1',
+    secure: origin.startsWith('https://') || process.env.KIMLOAN_SECURE_COOKIES === '1',
   });
   return true;
 }

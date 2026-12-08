@@ -1,3 +1,4 @@
+import { hasSameOrigin } from '../../../lib/request-origin';
 import type { PoolClient } from 'pg';
 import { currentUser, type Account } from '../../../server/auth';
 import { check, entryInput, permissions, record, StockError, text, type Permission } from '../../../server/stock-input';
@@ -205,9 +206,7 @@ async function bounded(request: Request, max: number) {
 export async function POST(request: Request) {
   try {
     const actor = await account();
-    const host = request.headers.get('host') ?? '';
-    check(/^(127\.0\.0\.1|localhost):[0-9]{1,5}$/.test(host) &&
-      request.headers.get('origin') === 'http://' + host, 'Yêu cầu không đến từ phiên ứng dụng hiện tại.', 403);
+    check(hasSameOrigin(request.headers), 'Yêu cầu không đến từ phiên ứng dụng hiện tại.', 403);
     if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
       const data = await bounded(request, 2200000);
       let form: FormData;

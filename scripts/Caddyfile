@@ -1,0 +1,21 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+kimloan-tuyloan.duckdns.org {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	header Strict-Transport-Security "max-age=86400"
+	header X-Content-Type-Options "nosniff"
+	@integration path /api/tich-hop /api/tich-hop/*
+	respond @integration 404
+	reverse_proxy 127.0.0.1:3110 {
+		header_up Host kimloan-tuyloan.duckdns.org
+		header_up X-Forwarded-Host kimloan-tuyloan.duckdns.org
+		header_up X-Forwarded-Proto https
+	}
+}
