@@ -9,6 +9,7 @@ import { confirmedRevenue } from './revenue-report';
 type Scope={period?:string;from?:string;to?:string;latest?:boolean};
 const date=(x:string)=>moment(x+'T00:00').slice(0,10);
 const allAccess:Access=()=>true;
+const initialExpensePeriod='count:KIEM-KE-DOT-1';
 const sum=(values:(string|null)[])=>values.length&&values.every(v=>v!==null)
   ?String(values.reduce((a,v)=>a+BigInt(v!),0n)):null;
 
@@ -30,6 +31,7 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
     }
   }
   const cumulative=!selected&&!from&&!to;
+  const includeInitialExpenses=selected?.id===initialExpensePeriod;
   const usable=Boolean(!selected||from&&to&&from<=to&&
     valid.filter(row=>row.source==='inventory'&&row.endsOn===to).length===1);
   const intersect=(a:string|null,b:string|null)=>!a||!b||(!from||b>=from)&&(!to||a<=to);
@@ -38,15 +40,15 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
   const lines=(selected?[selected]:cumulative?valid:valid.filter(row=>inside(row.startsOn,row.endsOn))).flatMap(row=>row.lines);
   const sale=partialSales?null:sum(lines.map(l=>l.revenue));
   const cost=partialSales?null:sum(lines.map(l=>l.cost));
-  const spending=await client.query<{kind:string;total:string|null;undated:string|null;through:string|null}>(`
-    SELECT kind,sum(amount) FILTER (WHERE $1 OR entry_date IS NOT NULL AND ($2::date IS NULL OR entry_date >= $2)
-        AND ($3::date IS NULL OR entry_date <= $3))::text AS total,
-      sum(amount) FILTER(WHERE entry_date IS NULL)::text AS undated,
-      sum(amount) FILTER(WHERE entry_date IS NULL OR entry_date <= $3::date)::text AS through
-    FROM finance_entries WHERE voided_at IS NULL AND kind IN ('investment','operating') GROUP BY kind`,[cumulative,from,to]);
+  const spending=await client.query<{kind:string;total:string|null}>(`
+    SELECT kind,sum(amount)::text AS total
+    FROM finance_entries WHERE voided_at IS NULL AND kind IN ('investment','operating')
+      AND ($1 OR CASE WHEN $5 AND kind='investment' AND source_ref LIKE 'TL-DTBD-%' THEN $4
+        ELSE entry_date IS NOT NULL AND ($2::date IS NULL OR entry_date >= $2)
+          AND ($3::date IS NULL OR entry_date <= $3) END)
+    GROUP BY kind`,[cumulative,from,to,includeInitialExpenses,Boolean(selected)]);
   const [investment,operating]=['investment','operating'].map(kind=>usable?spending.rows.find(r=>r.kind===kind)?.total??null:null);
   const expenses=sum([investment,operating].filter(v=>v!==null));
-  const undated=sum(spending.rows.map(r=>r.undated).filter(v=>v!==null));
   const confirmed=await confirmedRevenue(client);
   const exact=selected?confirmed.find(r=>'count:'+r.ref===selected.id):null;
   const periodSources=confirmed.filter(r=>r.resolution!=='daily');
@@ -61,17 +63,16 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
         AND d.entry_date BETWEEN p.starts_on AND p.ends_on)`,[from,to,matches.map(r=>r.ref)])).rows[0].amount;
   const revenue=exact?(exact.resolution==='daily'?exact.daily:exact.amount)
     :usable&&!partialRevenue&&!conflictingRevenue?sum([daily,...matches.map(x=>x.amount)].filter(x=>x!==null)):null;
-  const formula=profitFormula({sale,cost,revenue,expenses:sum([investment,operating])});
-  const knownInvestment=selected&&usable?spending.rows.find(r=>r.kind==='investment')?.through??null:investment;
-  const comparisonExpenses=sum([knownInvestment,operating].filter(x=>x!==null));
-  const remaining=formula.actual===null||comparisonExpenses===null?null:String(BigInt(formula.actual)-BigInt(comparisonExpenses));
-  const ratios=[
-    percent(formula.gross,sale),percent(formula.actual,sale),percent(formula.gap,sale),percent(formula.gap,formula.gross),
-    percent(formula.actual,revenue),percent(formula.net,revenue),percent(remaining,sale),
-  ];
-  return {...formula,expenses,investment,operating,knownInvestment,comparisonExpenses,remaining,ratios,
-    remainingMargin:percent(remaining,revenue),period:selected?.id.slice(6),conflict:exact&&exact.daily!==null&&exact.daily!==exact.amount,
-    undated,partialSales,partialRevenue,conflictingRevenue,
+  // An empty set of recorded deductions leaves the gross result intact; it does not assert actual expenses were zero.
+  const formula=profitFormula({sale,cost,revenue,expenses:usable?expenses??'0':null});
+  const ratios={
+    theoretical:percent(formula.gross,sale),actualOnTheoretical:percent(formula.actual,sale),gapOnTheoretical:percent(formula.gap,sale),
+    netOnTheoretical:percent(formula.net,sale),actualMargin:percent(formula.actual,revenue),
+    netMargin:percent(formula.net,revenue),grossLoss:percent(formula.gap,formula.gross),
+  };
+  return {...formula,expenses,investment,operating,ratios,includeInitialExpenses,
+    period:selected?.id.slice(6),conflict:exact&&exact.daily!==null&&exact.daily!==exact.amount,
+    partialSales,partialRevenue,conflictingRevenue,
     options:sales.periods,scopeLabel:selected?.period??(cumulative?'Lũy kế toàn bộ':(from??'…')+' – '+(to??'…'))};
 }
 

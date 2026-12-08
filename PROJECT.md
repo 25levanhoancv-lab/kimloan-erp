@@ -95,3 +95,5 @@ Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. D
 ## Báo cáo tài chính
 - Doanh thu hằng ngày ghi tổng thực thu và lưu lịch sử cập nhật. Chi tiết phương thức thanh toán cũ tiếp tục được lưu.
 - Tính lợi nhuận và Tổng quan dùng chung phạm vi và công thức. Chênh lệch giữa doanh thu ngày và kỳ đã chốt được trình bày tại mục đối soát.
+
+- Báo cáo lợi nhuận áp dụng phạm vi chi phí do chủ dự án xác nhận. Báo cáo kỳ 1 gồm nhóm đầu tư ban đầu đã bàn giao, các kỳ sau tính chi phí phát sinh thuộc kỳ.

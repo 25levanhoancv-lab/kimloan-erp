@@ -155,6 +155,12 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 /* Báo cáo tài chính */
 .finance-report { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; min-width:0; }
 .finance-report > *, .finance-report .panel, .finance-report .table-scroll { min-width:0; }
+.finance-hero.finance-hero-loss { background:linear-gradient(125deg,#702235,#9c273d); }
+.finance-hero.finance-hero-loss p { color:#ffe7eb; }
+.profit-key-metrics,.profit-rate-groups { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.profit-rate-formulas { display:grid; gap:.65rem; }
+.profit-rate-formulas dt { font-weight:700; }
+.profit-rate-formulas dd { margin:.2rem 0 0; }
 .finance-hero { display:grid; gap:.65rem; border-radius:20px; padding:clamp(1.2rem,4vw,2.6rem);
   background:linear-gradient(125deg,#0d3928,#146143); color:#fff; }
 .finance-hero h2,.finance-hero p { margin:0; color:inherit; }
@@ -202,7 +208,7 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
   .finance-kpis,.finance-charts,.revenue-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:580px) {
-  .finance-charts,.revenue-stats,.revenue-kpis { grid-template-columns:minmax(0,1fr); }
+  .finance-charts,.revenue-stats,.revenue-kpis,.profit-key-metrics { grid-template-columns:minmax(0,1fr); }
   .finance-filters,.finance-filters form { display:grid; width:100%; }
   .finance-filters :is(input,select) { width:100%; min-width:0; }
   .finance-kpi { padding:.8rem; }

@@ -15,4 +15,4 @@ Dùng khóa ngoại, ràng buộc dữ liệu, giao dịch nguyên tử và mã 
 
 ## Doanh thu tổng ngày và báo cáo lợi nhuận
 Migration 009 cho phép lưu tổng thu mới đồng thời bảo toàn chi tiết phương thức thanh toán lịch sử. Tổng tiền lịch sử được đọc từ tổng đã ghi hoặc từ hai cột cũ nếu bản ghi chưa có tổng. Cập nhật kiểm tra phiên bản và ghi nhật ký trước/sau trong cùng giao dịch.
-Tính lợi nhuận và Tổng quan dùng chung dịch vụ báo cáo. Số còn lại sau chi phí đã ghi trình bày riêng khi chưa đủ chi phí để tính lợi nhuận ròng. Tổng kỳ đã xác nhận có nhật ký lựa chọn nguồn.
+Tính lợi nhuận, Tổng quan và xuất Excel dùng chung dịch vụ báo cáo. Kỳ kiểm kê đợt 1 lấy nhóm chi phí đầu tư đã xác nhận theo tham chiếu nguồn của đợt nhập. Mỗi dòng chi phí chỉ được lấy một lần khi tính lũy kế. Tổng kỳ đã xác nhận có nhật ký lựa chọn nguồn.

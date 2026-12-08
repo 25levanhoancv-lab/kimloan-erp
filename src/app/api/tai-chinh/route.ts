@@ -5,6 +5,7 @@ import { xlsx } from '../../../server/stock-xlsx';
 import { need, readAccess, transaction } from '../../../server/stock-ledger';
 import { revenueDashboard,resolveRevenue } from '../../../server/revenue-report';
 import { profitReport } from '../../../server/profit-report';
+import { netProfitLabel } from '../../../lib/profit-formula';
 
 function failure(error: unknown) {
   if (error instanceof StockError) return Response.json({message:error.message}, {status:error.status});
@@ -24,9 +25,8 @@ export async function GET(request: Request) {
       const r=await profitReport(query.get('tu')??undefined,query.get('den')??undefined,query.get('ky')??undefined);
       return xlsx(['Chỉ tiêu','Số tiền (VNĐ)'],[['Phạm vi',r.scopeLabel],['Doanh thu lý thuyết',r.sale],['Giá vốn hàng đã bán',r.cost],
         ['Lợi nhuận gộp lý thuyết',r.gross],['Doanh thu thực tế',r.revenue],['Khuyến mãi và mất hàng',r.gap],['Lợi nhuận gộp thực tế',r.actual],
-        ['Chi phí đầu tư ban đầu',r.investment],['Chi phí hoạt động',r.operating],['Tổng chi phí',r.expenses],['Lợi nhuận ròng',r.net],
-        ['Chi phí chưa xác định ngày',r.undated],['Chi phí đã ghi dùng để tính số còn lại',r.comparisonExpenses],
-        ['Lợi nhuận còn lại sau chi phí đã ghi',r.remaining]],'KIMLOAN-loi-nhuan');
+        ['Chi phí đầu tư',r.investment],['Chi phí hoạt động',r.operating],['Tổng chi phí đã ghi',r.expenses],[netProfitLabel,r.net],
+        ...(r.operating===null?[['Ghi chú','Chi phí hoạt động trong phạm vi chưa xác định.']]:[])],'KIMLOAN-loi-nhuan');
     }
     need(access,revenue?'revenueRead':'expenseRead');
     if(!revenue&&query.get('op')==='expense-overview')return Response.json(await expenseOverview());

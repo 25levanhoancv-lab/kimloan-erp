@@ -145,3 +145,5 @@
 ## 2026-12-08
 - Nâng cấp bảng điều khiển Doanh thu hằng ngày và Tính lợi nhuận. Bổ sung biểu đồ, tỷ suất theo mẫu số đã duyệt và phân biệt lợi nhuận ròng với số còn lại sau chi phí đã ghi.
 - Lưu lựa chọn tổng kỳ do chủ dự án xác nhận và bảo toàn các giao dịch doanh thu theo ngày.
+
+- Thống nhất chỉ tiêu lợi nhuận ròng sau chi phí đã ghi trên Tổng quan, Tính lợi nhuận và Excel. Nhóm chi phí đầu tư đã duyệt được tính riêng cho kỳ kiểm kê đợt 1 và chỉ tính một lần khi lũy kế.

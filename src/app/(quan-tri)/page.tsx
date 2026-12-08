@@ -8,6 +8,7 @@ import { dashboardMetrics } from '../../server/dashboard';
 import { money } from '../format';
 import { stockTotal } from '../../lib/stock-total';
 import { profitReport } from '../../server/profit-report';
+import { netProfitLabel } from '../../lib/profit-formula';
 import { periods } from '../../server/stock-period';
 import { listDocuments } from '../../server/stock-read';
 
@@ -48,9 +49,8 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
         {[
           ['Doanh thu thực tế',profit?.revenue??null,true],['Doanh thu lý thuyết',profit?.sale??null,true],
           ['Lợi nhuận gộp thực tế',profit?.actual??null,true],['Khuyến mãi và mất hàng',profit?.gap??null,true],
-          ['Chi phí đã ghi dùng đối chiếu',profit?.comparisonExpenses??null,true],
-          ['Lợi nhuận còn lại sau chi phí đã ghi',profit?.remaining??null,true],
-          ['Lợi nhuận ròng',profit?.net??null,true],['Số lượng nhập',metrics.totals.received,false],
+          ['Chi phí đã ghi',profit?.expenses??null,true],
+          [netProfitLabel,profit?.net??null,true],['Số lượng nhập',metrics.totals.received,false],
           ['Số lượng bán',metrics.totals.sold,false],
           [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
         ].map(([title,value,inVnd])=><div className="panel dashboard-card" key={String(title)}>
@@ -63,8 +63,9 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
       {profit?.conflictingRevenue&&<p className="notice">Doanh thu lũy kế chờ đối soát giữa số theo ngày và số đã chốt theo kỳ.</p>}
       {profit&&<section className="dashboard-grid history">
         <article className="panel"><h2>Phân tích lợi nhuận</h2>
-          {[['Lãi gộp lý thuyết',profit.gross],['Lãi gộp thực tế',profit.actual],['Lãi ròng',profit.net]].map(([name,value])=>
-            <p key={name}>{name} · {value===null?'Chưa xác định':money(value)}</p>)}<Link className="text-link" href={'/loi-nhuan?'+profitScope}>Xem biểu đồ lợi nhuận</Link>
+          <p>Lãi gộp lý thuyết · {profit.gross===null?'Chưa xác định':money(profit.gross)}</p>
+          {profit.operating===null&&<p>Chi phí hoạt động trong phạm vi chưa xác định.</p>}
+          <Link className="text-link" href={'/loi-nhuan?'+profitScope}>Xem báo cáo lợi nhuận</Link>
         </article>
         <article className="panel"><h2>Cơ cấu chi phí</h2>
           {[['Đầu tư ban đầu',profit.investment],['Hoạt động',profit.operating]].map(([name,value])=><p key={name}>{name} · {value===null?'Chưa xác định':money(value)}

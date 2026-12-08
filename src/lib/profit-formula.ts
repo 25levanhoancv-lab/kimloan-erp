@@ -12,3 +12,4 @@ export function percent(value:string|null,base:string|null) {
   const rounded=(abs(a)*20000n+abs(b))/(2n*abs(b));
   return ((a<0n)!==(b<0n)?-1:1)*Number(rounded)/100;
 }
+export const netProfitLabel='Lợi nhuận ròng sau chi phí đã ghi';
