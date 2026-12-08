@@ -1,8 +1,11 @@
+import Link from 'next/link';
 import { Settings, CircleDashed } from 'lucide-react';
-import { notFound } from 'next/navigation';
+import { forbidden, notFound } from 'next/navigation';
 import { requireUser } from '../../../server/auth';
+import { readAccess, transaction } from '../../../server/stock-ledger';
 import { StockSettings } from '../stock-settings';
-import { IntegrationPanel } from '../integration-panel';
+import { FinancePanel } from '../finance-panel';
+import { PasswordPanel } from '../password-panel';
 
 const sections: Record<string, string> = {
   'hang-ton': 'Hàng tồn & đã bán',
@@ -18,12 +21,22 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
     <div className="page-title"><div><h1>Cài đặt hệ thống</h1><p className="muted">Thông tin tài khoản và chi nhánh.</p></div></div>
     <section className="panel"><span className="feature-icon"><Settings size={21}/></span><h2>{account.display_name}</h2>
       <p>{account.role === 'owner' ? 'Chủ dự án' : 'Người quản lý'}</p>
-      <p className="muted">Chi nhánh Túy Loan · Dữ liệu giả lập</p>
+      <p className="muted">Chi nhánh Túy Loan</p>
       {account.role === 'manager' && <p className="notice">Quyền xem danh mục, bảng giá và chỉnh sửa đang chờ chủ dự án phê duyệt.</p>}
     </section>
-    {account.role === 'owner' && <StockSettings/>}
-    {account.role === 'owner' && <IntegrationPanel/>}
+    <PasswordPanel/>
+    {account.role === 'owner' && <><StockSettings/><section className="panel history">
+      <Link className="button" href="/cai-dat/nhat-ky">Nhật ký hoạt động</Link>
+    </section></>}
   </>;
+  if (section === 'chi-phi' || section === 'doanh-thu') {
+    const revenue=section==='doanh-thu';
+    const access=await transaction(client=>readAccess(client,account));
+    if (!access(revenue?'revenueRead':'expenseRead')) forbidden();
+    return <><div className="page-title"><h1>{sections[section]}</h1></div>
+      <FinancePanel revenue={revenue} canWrite={access(revenue?'revenueWrite':'expenseWrite')} canExport={access('excelOut')}/>
+    </>;
+  }
   if (!Object.hasOwn(sections, section)) notFound();
   return <>
     <div className="page-title"><h1>{sections[section]}</h1></div>

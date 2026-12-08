@@ -15,6 +15,7 @@ async function principal(request:Request) {
   const database=process.env.KIMLOAN_DB_NAME??'kimloan';
   check(/^kimloan_(qa_[0-9_]+|business_tuy_loan)$/.test(database),
     'Điểm chuyển dữ liệu chỉ mở trên cơ sở dữ liệu thử riêng hoặc đích kinh doanh đã chỉ định.',503);
+  check(database!=='kimloan_business_tuy_loan','Tích hợp và chuyển lịch sử đang tạm dừng.',503);
   const auth=request.headers.get('authorization');
   if(auth){
     const key=process.env.KIMLOAN_SYNC_TOKEN_HASH??'';
@@ -61,10 +62,16 @@ export async function GET(request:Request){
   try {
     const actor=await principal(request);
     const id=new URL(request.url).searchParams.get('id');
-    if(id) return response(await batchView(id,actor));
+    if(id) {
+      const detail=await batchView(id,actor);
+      return response(actor ? { ...detail, applyEnabled: businessApplyEnabled() } : detail);
+    }
     check(actor,'Kết nối tích hợp chỉ được tra cứu lô theo mã.',403);
     return response({items:await listBatches()});
   } catch(error){return failure(error);}
+}
+function businessApplyEnabled(){
+  return process.env.KIMLOAN_DB_NAME!=='kimloan_business_tuy_loan'||process.env.KIMLOAN_ALLOW_BUSINESS_APPLY==='1';
 }
 export async function POST(request:Request){
   try {
@@ -74,8 +81,7 @@ export async function POST(request:Request){
     check(actor,'Kết nối tích hợp chỉ được gửi bản nháp.',403);
     if(data.op==='refresh') return response(await refresh(data.id,actor));
     if(data.op==='apply') {
-      check(process.env.KIMLOAN_DB_NAME!=='kimloan_business_tuy_loan'||process.env.KIMLOAN_ALLOW_BUSINESS_APPLY==='1',
-        'Đích kinh doanh đang ở chế độ xem trước.',403);
+      check(businessApplyEnabled(),'Đích kinh doanh đang ở chế độ xem trước.',403);
       return response(await apply(data.id,data.token,actor));
     }
     throw new StockError('Thao tác chưa được hỗ trợ.');

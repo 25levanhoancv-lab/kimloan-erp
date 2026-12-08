@@ -143,3 +143,5 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
   .stock-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stock-permissions { grid-template-columns: 1fr; }
 }
+
+.daily-meter { display: block; width: 100%; min-width: 4rem; margin-top: .25rem; }

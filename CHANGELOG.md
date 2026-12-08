@@ -84,3 +84,23 @@
 - Dùng công cụ ChatGPT chính thức để đọc dự án và đối chiếu các tệp nguồn. Chuẩn bị các lô JSON lịch sử có tham chiếu và lưu dữ liệu thật ngoài Git.
 - Bổ sung migration 003, API cục bộ, màn hình xem trước và xác nhận, cùng công cụ MCP STDIO có quyền giới hạn.
 - Kiểm thử trên PostgreSQL QA riêng bằng dữ liệu giả lập. Bản giai đoạn 2 tiếp tục chạy riêng. Chi phí và doanh thu đang dùng hàng chờ, chưa ghi vào phân hệ nghiệp vụ.
+
+### Diễn tập chuyển dữ liệu Túy Loan
+
+- Đối chiếu lại nguồn từ ChatGPT, bổ sung lô danh mục có tham chiếu và ghi nhận khác biệt giữa nguồn.
+- Tách cơ sở dữ liệu kinh doanh khỏi dữ liệu giả lập, khóa ghi sổ khi xem trước. Bổ sung bảng mã, tên, đơn vị và giá trên màn hình đối soát.
+- Sao lưu trước diễn tập và khôi phục vào đích riêng. Diễn tập danh mục thành công, không ghi vào dữ liệu kinh doanh.
+
+### Đối soát dữ liệu kinh doanh ngày 08/12/2026
+
+- Đối chiếu danh mục, xác minh đủ giá nhập, giá bán và đơn vị tính cho toàn bộ lô mới.
+- Kiểm thử trình duyệt với chế độ xem trước và xác minh máy chủ chặn thao tác ghi chính thức.
+- Tách tham chiếu tồn đầu, số dư đợt 1–2 và các bản ghi lịch sử đang cần đối chiếu trước khi ghi sổ.
+
+### Bàn giao vận hành cục bộ ngày 08/12/2026
+
+- Sao lưu và phục hồi thử trước khi nhập danh mục. Đối soát toàn bộ lô trong cơ sở dữ liệu phục hồi trước khi ghi chính thức. Sửa mặc định trạng thái hoạt động được phát hiện trong lần diễn tập.
+- Bổ sung chi phí, doanh thu ngày, Excel, tổng quan, báo cáo theo công thức 1.0, phân quyền, đổi mật khẩu và nhật ký.
+- Tách tài khoản vận hành, khóa truy cập dữ liệu kinh doanh của tiến trình xem trước cũ và tạm dừng tích hợp.
+- Kiểm thử hồi quy danh mục và kho, kiểm thử tài chính, Excel, quyền, giao diện di động và phục hồi sao lưu. Dùng Webpack theo cấu hình dự án và tạo trước thư mục dựng Next.js để xử lý lỗi tạo thư mục trên Windows.
+- Tạo lối khởi động, tắt và sao lưu cục bộ. Website vận hành trên loopback.

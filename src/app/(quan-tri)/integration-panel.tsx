@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 type Row={externalId:string;sourceRef:string;status:string;message:string};
 type Batch={id:string;external_batch:string;kind:string;status:string;channel:string};
-type Detail={id:string;status:string;kind:string;preview:{rows:Row[];ready:number;duplicates:number;held:number;errors:number;token:string;totals:{quantity:string|null;amount:string|null}};
+type Detail={id:string;status:string;kind:string;applyEnabled:boolean;preview:{rows:Row[];ready:number;duplicates:number;held:number;errors:number;token:string;totals:{quantity:string|null;amount:string|null}};
   payload:{records:{externalId:string;data:Record<string,unknown>}[]}; audit:{action:string;channel:string;event_at:string}[]};
 const labels:Record<string,string>={ products:'Danh mục và giá',receipt:'Nhập hàng',sale_day:'Bán theo ngày',sale_period:'Bán theo kỳ',count:'Kiểm kê',opening:'Tồn đầu',stock_reference:'Đối soát tồn',price_history:'Lịch sử giá',expense:'Chi phí',revenue:'Doanh thu',profit_reference:'Đối soát lợi nhuận',ready:'Sẵn sàng',duplicate:'Đã nhập',hold:'Chờ xử lý',error:'Lỗi',stage:'Tiếp nhận',preview:'Xem trước',apply:'Xác nhận',draft:'Bản nháp',applied:'Đã xử lý'};
 async function api<T>(payload?:object,id?:string):Promise<T>{
@@ -11,6 +11,10 @@ async function api<T>(payload?:object,id?:string):Promise<T>{
   const data=await res.json();
   if(!res.ok) throw new Error(data.message);
   return data;
+}
+const format=new Intl.NumberFormat('vi-VN');
+function price(value:unknown){
+  return typeof value==='string'&&/^[0-9]+$/.test(value) ? format.format(BigInt(value))+' ₫' : 'Chưa xác định';
 }
 
 export function IntegrationPanel(){
@@ -21,6 +25,7 @@ export function IntegrationPanel(){
   const [error,setError]=useState('');
   const [note,setNote]=useState('');
   const [pending,setPending]=useState(false);
+  const products=detail?.kind==='products' ? new Map(detail.payload.records.map(row=>[row.externalId,row.data])) : null;
 
   async function run(action:()=>Promise<void>){
     setPending(true);setError('');setNote('');
@@ -48,15 +53,23 @@ export function IntegrationPanel(){
       <tbody>{list.map(row=><tr key={row.id}><td><button type="button" className="stock-link" disabled={pending} onClick={()=>void run(()=>show(row.id))}>{row.external_batch}</button></td><td>{labels[row.kind]}</td><td>{row.channel.toUpperCase()}</td><td>{labels[row.status]}</td></tr>)}</tbody></table></div>}
     {detail&&<section className="form-stack">
       <h3>{labels[detail.kind]} · lô {detail.id}</h3>
+      {!detail.applyEnabled&&<p className="notice">Cơ sở dữ liệu kinh doanh đang ở chế độ xem trước.</p>}
       <p>{detail.preview.ready} sẵn sàng · {detail.preview.duplicates} đã nhập · {detail.preview.held} chờ xử lý · {detail.preview.errors} lỗi</p>
       {(detail.preview.totals.quantity!=null||detail.preview.totals.amount!=null)&&<p>Tổng lượng: {detail.preview.totals.quantity??'Chưa xác định'} · Tổng tiền (VNĐ): {detail.preview.totals.amount??'Chưa xác định'}</p>}
-      <div className="table-scroll"><table><thead><tr><th>Mã nguồn</th><th>Tham chiếu</th><th>Kết quả</th><th>Lý do</th></tr></thead>
-      <tbody>{detail.preview.rows.map(row=><tr key={row.externalId}><td>{row.externalId}</td><td>{row.sourceRef}</td><td>{labels[row.status]}</td><td>{row.message}</td></tr>)}</tbody></table></div>
+      <div className="table-scroll"><table><thead><tr>{products ? <><th>Mã hàng</th><th>Sản phẩm</th><th>Đơn vị</th><th>Giá nhập</th><th>Giá bán</th></> : <th>Mã nguồn</th>}
+        <th>Tham chiếu</th><th>Kết quả</th><th>Lý do</th></tr></thead>
+      <tbody>{detail.preview.rows.map(row=>{
+        const item=products?.get(row.externalId);
+        return <tr key={row.externalId}>{products ? <>
+          <td>{String(item?.sku??'—')}</td><td>{String(item?.name??'—')}</td><td>{String(item?.unit??'—')}</td>
+          <td>{price(item?.purchasePrice)}</td><td>{price(item?.retailPrice)}</td>
+        </> : <td>{row.externalId}</td>}<td>{row.sourceRef}</td><td>{labels[row.status]}</td><td>{row.message}</td></tr>;
+      })}</tbody></table></div>
       <details><summary>Dữ liệu nguồn đã chuẩn hóa</summary><pre className="sync-data">{JSON.stringify(detail.payload.records,null,2)}</pre></details>
       <details><summary>Nhật ký</summary><ul>{detail.audit.map((item,index)=><li key={index}>{labels[item.action]} · {item.channel.toUpperCase()} · {new Date(item.event_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</li>)}</ul></details>
       {detail.status==='draft'&&<div className="actions">
         <button className="button secondary" disabled={pending} onClick={()=>void run(async()=>{await api({op:'refresh',id:detail.id});await show(detail.id);})}>Làm mới đối soát</button>
-        {!detail.preview.errors&&!detail.preview.held&&<button className="button primary" disabled={pending} onClick={()=>{if(window.confirm('Xác nhận xử lý lô '+detail.id+' vào cơ sở dữ liệu đang mở?'))void run(async()=>{
+        {detail.applyEnabled&&!detail.preview.errors&&!detail.preview.held&&<button className="button primary" disabled={pending} onClick={()=>{if(window.confirm('Xác nhận xử lý lô '+detail.id+' vào cơ sở dữ liệu đang mở?'))void run(async()=>{
           await api({op:'apply',id:detail.id,token:detail.preview.token});await show(detail.id);await load();setNote('Đã xử lý lô.');
         });}}>Xác nhận lô</button>}
       </div>}

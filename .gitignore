@@ -6,6 +6,8 @@ node_modules/
 .next/
 .next-phase2/
 .next-integration/
+.next-business-preview/
+.next-finance/
 *.tsbuildinfo
 dist/
 coverage/

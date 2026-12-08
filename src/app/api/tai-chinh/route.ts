@@ -1,0 +1,48 @@
+import { currentUser } from '../../../server/auth';
+import { changeFinance, expenseBreakdown, financeHistory, financeList } from '../../../server/finance';
+import { check, StockError } from '../../../server/stock-input';
+import { xlsx } from '../../../server/stock-xlsx';
+import { need, readAccess, transaction } from '../../../server/stock-ledger';
+
+function failure(error: unknown) {
+  if (error instanceof StockError) return Response.json({message:error.message}, {status:error.status});
+  if ((error as {code?: string})?.code === '23505') return Response.json({message:'Ngày này đã có doanh thu. Hãy chỉnh sửa bản ghi hiện có.'},{status:409});
+  return Response.json({message:'Không thể xử lý dữ liệu tài chính.'},{status:500});
+}
+
+export async function GET(request: Request) {
+  try {
+    const actor = await currentUser();
+    check(actor,'Tài khoản chưa có quyền xem dữ liệu tài chính.',403);
+    const query = new URL(request.url).searchParams;
+    const revenue = query.get('so') === 'doanh-thu';
+    const access = await transaction(client => readAccess(client,actor));
+    need(access,revenue?'revenueRead':'expenseRead');
+    const id = query.get('lich-su');
+    if (id) {
+      check(/^[1-9]\d{0,17}$/.test(id),'Mã bản ghi không hợp lệ.');
+      return Response.json(await financeHistory(id,revenue),{headers:{'Cache-Control':'no-store'}});
+    }
+    if (!revenue && query.has('tong-hop')) return Response.json(await expenseBreakdown(query),{headers:{'Cache-Control':'no-store'}});
+    const exportAll = query.get('xuat') === '1';
+    if (exportAll) need(access,'excelOut');
+    const rows = await financeList(query,revenue,exportAll);
+    if (!exportAll) return Response.json(rows,{headers:{'Cache-Control':'no-store'}});
+    const vnDate = (value:string) => value.split('-').reverse().join('/');
+    return revenue
+      ? xlsx(['Ngày','Tiền mặt (VNĐ)','Chuyển khoản (VNĐ)','Tổng (VNĐ)'],
+        rows.map(row=>[vnDate(row.entry_date),row.cash,row.transfer,String(BigInt(row.cash!)+BigInt(row.transfer!))]), 'KIMLOAN-doanh-thu')
+      : xlsx(['Ngày','Loại','Hạng mục','Nội dung','Người chi','Số tiền (VNĐ)'],
+        rows.map(row=>[vnDate(row.entry_date),row.kind==='investment'?'Đầu tư ban đầu':'Hoạt động',row.category,row.description,row.payer,row.amount]), 'KIMLOAN-chi-phi');
+  } catch(error) { return failure(error); }
+}
+
+export async function POST(request: Request) {
+  try {
+    const host = request.headers.get('host');
+    check(host && request.headers.get('origin') === 'http://' + host,'Yêu cầu không hợp lệ.',403);
+    const actor = await currentUser();
+    check(actor,'Tài khoản chưa có quyền ghi dữ liệu tài chính.',403);
+    return Response.json(await changeFinance(actor,await request.json()),{headers:{'Cache-Control':'no-store'}});
+  } catch(error) { return failure(error); }
+}

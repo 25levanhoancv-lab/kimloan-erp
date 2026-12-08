@@ -37,7 +37,11 @@
     ".next-phase2/types/**/*.ts",
     ".next-phase2/dev/types/**/*.ts",
     ".next-integration/types/**/*.ts",
-    ".next-integration/dev/types/**/*.ts"
+    ".next-integration/dev/types/**/*.ts",
+    ".next-business-preview/types/**/*.ts",
+    ".next-business-preview/dev/types/**/*.ts",
+    ".next-finance/types/**/*.ts",
+    ".next-finance/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { forbidden, notFound } from 'next/navigation';
 import { requireUser } from '../../../../server/auth';
+import { inventoryDetail } from '../../../../server/stock-read';
+import { transaction } from '../../../../server/stock-ledger';
 import { parseId, productDetail } from '../../../../server/products';
 import { dateTime, money } from '../../../format';
 
@@ -13,7 +15,11 @@ export default async function Detail({ params, searchParams }: {
   if (!parseId(id)) notFound();
   const { product, prices, audit } = await productDetail(id);
   if (!product) notFound();
+  const stock=await transaction(client=>inventoryDetail(client,()=>true,id));
   const saved = (await searchParams)['da-luu'] === '1';
+  const retail = product.retail_price===null?null:BigInt(product.retail_price);
+  const margin = retail===null||product.purchase_price===null?null:retail-BigInt(product.purchase_price);
+  const ratio = margin===null||!retail?null:Number((margin*100000n/retail))/1000;
   return <>
     <Link className="text-link" href="/san-pham">← Danh mục sản phẩm</Link>
     <div className="page-title"><div><h1>{product.name}</h1><p className="muted">{product.sku} · {product.unit} · {product.active ? 'Đang sử dụng' : 'Ngừng sử dụng'}</p></div>
@@ -22,6 +28,12 @@ export default async function Detail({ params, searchParams }: {
     <div className="dashboard-grid price-grid">
       <div className="panel"><h2>Giá nhập hiện tại</h2><strong>{money(product.purchase_price)}</strong></div>
       <div className="panel"><h2>Giá bán hiện tại</h2><strong>{money(product.retail_price)}</strong></div>
+    </div>
+    <div className="dashboard-grid price-grid">
+      <div className="panel"><h2>Tồn hiện tại</h2><strong>{stock.snapshot?.quantity ?? 'Chưa xác định'}</strong></div>
+      <div className="panel"><h2>Đã bán từ tồn đầu</h2><strong>{stock.opening ? stock.snapshot?.sold ?? 'Chưa xác định' : 'Chưa xác định'}</strong></div>
+      <div className="panel"><h2>Lãi gộp mỗi đơn vị</h2><strong>{margin===null?'Chưa xác định':money(String(margin))}</strong></div>
+      <div className="panel"><h2>Tỷ suất lợi nhuận</h2><strong>{ratio===null?'Chưa xác định':ratio.toLocaleString('vi-VN',{maximumFractionDigits:2})+'%'}</strong></div>
     </div>
     <section className="panel history"><h2>Lịch sử giá</h2>
       {prices.length === 0 ? <p className="muted">Chưa có giá được ghi nhận.</p> :

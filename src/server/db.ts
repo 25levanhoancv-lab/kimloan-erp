@@ -9,7 +9,7 @@ export function database() {
   runtime.kimloanPool ??= new Pool({
     host: '127.0.0.1',
     port: Number(process.env.KIMLOAN_DB_PORT ?? 55432),
-    user: 'kimloan',
+    user: process.env.KIMLOAN_DB_USER ?? 'kimloan',
     database: process.env.KIMLOAN_DB_NAME ?? 'kimloan',
     password,
     max: 8,

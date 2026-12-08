@@ -68,3 +68,18 @@ Kế hoạch chuyển dữ liệu chi nhánh Túy Loan nằm trong docs/DATA_MIG
 ## Tích hợp ChatGPT cục bộ
 
 Bản QA tích hợp chạy tại http://127.0.0.1:3105/cai-dat và dùng cơ sở dữ liệu riêng. JSON và MCP STDIO dùng cùng hàng chờ, có xem trước, phân quyền, chống nhập lặp và nhật ký. Hướng dẫn ở docs/CHATGPT_INTEGRATION.md. Dự án ChatGPT đã đọc được qua quyền hiện có. Bộ nguồn lịch sử giữ riêng ngoài Git và chờ đối soát trước khi nhập thật. Quyền gọi plugin ghi từ ChatGPT qua Secure MCP Tunnel còn cần xác minh.
+
+## Xem trước chuyển dữ liệu kinh doanh
+
+Cơ sở dữ liệu kinh doanh riêng kimloan_business_tuy_loan đang ở chế độ chỉ xem trước. Địa chỉ kiểm tra http://127.0.0.1:3108/cai-dat. Đã sao lưu, khôi phục riêng và diễn tập danh mục thành công. Chờ Kiệt xác nhận bản xem trước trước khi ghi dữ liệu kinh doanh. Dữ liệu nguồn và sao lưu giữ ngoài Git.
+
+### Đối soát danh mục và tồn kho ngày 08/12/2026
+
+Lô danh mục v3 đã được kiểm tra đủ 34 mã trên cơ sở dữ liệu kinh doanh chỉ xem trước. Chờ chủ dự án xác nhận lô trước khi nhập chính thức. Hồ sơ tồn kho T11, phiếu nhập đợt 3 và đầu vào tài chính được giữ riêng để đối chiếu phạm vi giao dịch đã tính vào số dư và dữ liệu còn thiếu.
+
+## Vận hành cục bộ với danh mục đã duyệt
+
+- Website vận hành tại http://127.0.0.1:3110. Dữ liệu Túy Loan dùng cơ sở dữ liệu và thông tin đăng nhập tách biệt với QA. Danh mục v3 đã được sao lưu, phục hồi thử, đối soát và nhập chính thức. Tồn đầu và dữ liệu giao dịch được nhập từ thao tác thực tế của Kiệt.
+- Có phân hệ chi phí, doanh thu ngày, báo cáo lợi nhuận 1.0, tổng quan, nhật ký, quyền quản lý và đổi mật khẩu. Các chỉ số thiếu đầu vào hiển thị chưa xác định. Giữ các quyết định giá vốn và tỷ suất ở trạng thái chờ.
+- Tích hợp và chuyển lịch sử tạm dừng. Mã tích hợp và dữ liệu nguồn được lưu riêng. Tài khoản thử trước đây đã vô hiệu hóa trên cơ sở dữ liệu kinh doanh. Git cục bộ, chưa cấu hình remote.
+- Mở, tắt và sao lưu qua các tệp .cmd. Hướng dẫn và báo cáo được xuất riêng theo yêu cầu. Chờ Kiệt nghiệm thu vận hành trước khi quyết định đưa website online.

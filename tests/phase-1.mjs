@@ -42,7 +42,7 @@ try {
   await page.getByText('Chủ dự án', { exact: true }).waitFor();
   await page.getByText('Môi trường kiểm thử cục bộ · Dữ liệu giả lập').waitFor();
   const productCount = (await db.query('SELECT count(*)::integer AS count FROM products')).rows[0].count;
-  assert.equal(await page.getByRole('link', { name: /Mã trong danh mục kiểm thử/ }).locator('strong').textContent(), String(productCount));
+  assert.equal(await page.getByRole('link', { name: /Mã trong danh mục/ }).locator('strong').textContent(), String(productCount));
   const session = (await ownerContext.cookies()).find(cookie => cookie.name === 'kimloan_session');
   assert.ok(session?.httpOnly);
   assert.equal(session.sameSite, 'Lax');
@@ -58,7 +58,6 @@ try {
   for (const name of ['Quản lý chi phí', 'Tính lợi nhuận', 'Doanh thu hằng ngày']) {
     await desktopNav.getByRole('link', { name, exact: true }).click();
     await page.getByRole('heading', { name, exact: true }).waitFor();
-    await page.getByRole('heading', { name: 'Đang chờ triển khai' }).waitFor();
   }
   await desktopNav.getByRole('link', { name: 'Cài đặt hệ thống', exact: true }).click();
   await page.getByRole('heading', { name: 'Cài đặt hệ thống' }).waitFor();

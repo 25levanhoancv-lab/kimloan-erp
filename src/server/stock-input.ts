@@ -11,7 +11,11 @@ export const permissions = {
   excelIn: 'Nhập Excel',
   excelOut: 'Xuất Excel',
   cost: 'Xem giá vốn khi có phương pháp được duyệt',
-  profit: 'Xem lợi nhuận khi phân hệ được triển khai',
+  expenseRead: 'Xem chi phí',
+  expenseWrite: 'Ghi và sửa chi phí',
+  revenueRead: 'Xem doanh thu',
+  revenueWrite: 'Ghi và sửa doanh thu',
+  profit: 'Xem báo cáo lợi nhuận cùng các quyền dữ liệu nguồn',
 } as const;
 
 export type Permission = keyof typeof permissions;
