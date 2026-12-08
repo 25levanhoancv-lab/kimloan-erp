@@ -31,11 +31,13 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
     }
   }
   const cumulative=!selected&&!from&&!to;
-  const includeInitialExpenses=selected?.id===initialExpensePeriod;
   const usable=Boolean(!selected||from&&to&&from<=to&&
     valid.filter(row=>row.source==='inventory'&&row.endsOn===to).length===1);
   const intersect=(a:string|null,b:string|null)=>!a||!b||(!from||b>=from)&&(!to||a<=to);
   const inside=(a:string|null,b:string|null)=>Boolean(a&&b&&(!from||a>=from)&&(!to||b<=to));
+  const initialPeriod=valid.find(row=>row.id===initialExpensePeriod);
+  const includeInitialExpenses=selected?.id===initialExpensePeriod||
+    Boolean(!selected&&!cumulative&&initialPeriod&&inside(initialPeriod.startsOn,initialPeriod.endsOn));
   const partialSales=!cumulative&&!selected&&valid.some(row=>intersect(row.startsOn,row.endsOn)&&!inside(row.startsOn,row.endsOn));
   const lines=(selected?[selected]:cumulative?valid:valid.filter(row=>inside(row.startsOn,row.endsOn))).flatMap(row=>row.lines);
   const sale=partialSales?null:sum(lines.map(l=>l.revenue));
@@ -43,10 +45,10 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
   const spending=await client.query<{kind:string;total:string|null}>(`
     SELECT kind,sum(amount)::text AS total
     FROM finance_entries WHERE voided_at IS NULL AND kind IN ('investment','operating')
-      AND ($1 OR CASE WHEN $5 AND kind='investment' AND source_ref LIKE 'TL-DTBD-%' THEN $4
+      AND ($1 OR CASE WHEN kind='investment' AND source_ref LIKE 'TL-DTBD-%' THEN $4
         ELSE entry_date IS NOT NULL AND ($2::date IS NULL OR entry_date >= $2)
           AND ($3::date IS NULL OR entry_date <= $3) END)
-    GROUP BY kind`,[cumulative,from,to,includeInitialExpenses,Boolean(selected)]);
+    GROUP BY kind`,[cumulative,from,to,includeInitialExpenses]);
   const [investment,operating]=['investment','operating'].map(kind=>usable?spending.rows.find(r=>r.kind===kind)?.total??null:null);
   const expenses=sum([investment,operating].filter(v=>v!==null));
   const confirmed=await confirmedRevenue(client);
@@ -71,6 +73,7 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
     netMargin:percent(formula.net,revenue),grossLoss:percent(formula.gap,formula.gross),
   };
   return {...formula,expenses,investment,operating,ratios,includeInitialExpenses,
+    containedPeriods:valid.filter(row=>row.source==='inventory'&&intersect(row.startsOn,row.endsOn)),
     period:selected?.id.slice(6),conflict:exact&&exact.daily!==null&&exact.daily!==exact.amount,
     partialSales,partialRevenue,conflictingRevenue,
     options:sales.periods,scopeLabel:selected?.period??(cumulative?'Lũy kế toàn bộ':(from??'…')+' – '+(to??'…'))};

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       const r=await profitReport(query.get('tu')??undefined,query.get('den')??undefined,query.get('ky')??undefined);
       return xlsx(['Chỉ tiêu','Số tiền (VNĐ)'],[['Phạm vi',r.scopeLabel],['Doanh thu lý thuyết',r.sale],['Giá vốn hàng đã bán',r.cost],
         ['Lợi nhuận gộp lý thuyết',r.gross],['Doanh thu thực tế',r.revenue],['Khuyến mãi và mất hàng',r.gap],['Lợi nhuận gộp thực tế',r.actual],
-        ['Chi phí đầu tư',r.investment],['Chi phí hoạt động',r.operating],['Tổng chi phí đã ghi',r.expenses],[netProfitLabel,r.net],
+        ['Chi phí đầu tư ban đầu',r.investment],['Chi phí hoạt động đã ghi',r.operating],['Tổng chi phí',r.expenses],[netProfitLabel,r.net],
         ...(r.operating===null?[['Ghi chú','Chi phí hoạt động trong phạm vi chưa xác định.']]:[])],'KIMLOAN-loi-nhuan');
     }
     need(access,revenue?'revenueRead':'expenseRead');

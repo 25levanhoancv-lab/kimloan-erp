@@ -8,7 +8,7 @@ Tất cả tiền tính bằng số nguyên VNĐ; tỷ lệ chỉ làm tròn khi
 - Lợi nhuận gộp thực tế = doanh thu thực tế − giá vốn của số hàng đã bán.
 - Khuyến mãi và mất hàng = lợi nhuận gộp lý thuyết − lợi nhuận gộp thực tế = doanh thu lý thuyết − doanh thu thực tế. Giữ nguyên dấu; không ép về 0. Đây là chênh lệch theo công thức riêng, không chứng minh nguyên nhân thất thoát.
 - Lợi nhuận ròng sau chi phí đã ghi = lợi nhuận gộp thực tế − tổng chi phí đã ghi nhận thuộc phạm vi báo cáo. Ghi chú khi chi phí hoạt động chưa xác định.
-- Kỳ kiểm kê đợt 1 bao gồm nhóm khoản đầu tư ban đầu đã được xác nhận; nhóm này không lặp lại trong những kỳ kiểm kê sau. Báo cáo lũy kế tính mỗi khoản một lần, bao gồm chi phí chưa rõ ngày. Báo cáo lọc theo khoảng ngày chỉ lấy các khoản có ngày thuộc phạm vi.
+- Kỳ kiểm kê đợt 1 và khoảng ngày bao trọn kỳ này bao gồm nhóm khoản đầu tư ban đầu đã được xác nhận. Nhóm này không lặp lại trong những kỳ sau. Báo cáo lũy kế tính mỗi khoản một lần, bao gồm chi phí chưa rõ ngày. Các khoản chi khác trong báo cáo khoảng ngày được lấy theo ngày phát sinh.
 - Các tỷ suất nhân với 100 và hiển thị hai chữ số thập phân. Mẫu số thiếu hoặc bằng 0 hiển thị chưa xác định.
   - Doanh thu lý thuyết làm mẫu số cho lãi gộp lý thuyết, lãi gộp thực tế quy đổi, khuyến mãi và mất hàng và lợi nhuận ròng quy đổi.
   - Lãi gộp lý thuyết làm mẫu số cho tỷ lệ hao hụt lợi nhuận gộp.

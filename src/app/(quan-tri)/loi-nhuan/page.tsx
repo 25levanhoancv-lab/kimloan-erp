@@ -36,7 +36,8 @@ export default async function Profit({searchParams}:{searchParams:Promise<{tu?:s
   const rows=[
     ['Doanh thu lý thuyết',r.sale,''],['Khuyến mãi và mất hàng',r.gap,'deduction'],['Doanh thu thực tế',r.revenue,'total'],
     ['Giá vốn hàng bán',r.cost,'deduction'],['Lợi nhuận gộp lý thuyết',r.gross,''],['Lợi nhuận gộp thực tế',r.actual,'total'],
-    ['Chi phí đầu tư',r.investment,'deduction'],['Chi phí hoạt động',r.operating,'deduction'],[netProfitLabel,r.net,'total'],
+    ['Chi phí đầu tư ban đầu',r.investment,'deduction'],['Chi phí hoạt động đã ghi',r.operating,'deduction'],
+    ['Tổng chi phí',r.expenses,'deduction'],[netProfitLabel,r.net,'total'],
   ] as const;
   const a:Rate[]=[
     {label:'Tỷ suất lợi nhuận gộp lý thuyết',value:r.ratios.theoretical,formula:'Lợi nhuận gộp lý thuyết / Doanh thu lý thuyết'},
@@ -54,6 +55,7 @@ export default async function Profit({searchParams}:{searchParams:Promise<{tu?:s
     <section className={'finance-hero'+(loss(r.net)?' finance-hero-loss':'')}>
       <div><p>{r.scopeLabel}</p><h2>{netProfitLabel}</h2></div>
       <strong>{show(r.net)}</strong>
+      <p>Biên lợi nhuận ròng {ratio(r.ratios.netMargin)}</p>
     </section>
     <div className="finance-kpis profit-key-metrics">
       <article className="panel finance-kpi"><h2>Doanh thu thực tế</h2><strong>{show(r.revenue)}</strong></article>
@@ -85,9 +87,12 @@ export default async function Profit({searchParams}:{searchParams:Promise<{tu?:s
           <td className={loss(value)?'finance-loss':undefined}>{show(value)}</td></tr>)}
       </tbody></table></div>
       <p>Phạm vi kết quả gồm các khoản chi đã ghi nhận thuộc báo cáo.{r.operating===null?' Chi phí hoạt động trong phạm vi chưa xác định.':''}</p>
-      {r.includeInitialExpenses&&<p>Kỳ này bao gồm khoản đầu tư ban đầu được Kiệt xác nhận. Ngày phát sinh của từng khoản được giữ theo hồ sơ.</p>}
+      {r.includeInitialExpenses&&<details><summary>Phạm vi chi phí đầu tư ban đầu</summary><p>Báo cáo bao gồm các khoản đầu tư ban đầu được Kiệt xác nhận cho kỳ kiểm kê đợt 1, kể cả các khoản chưa xác định ngày phát sinh.</p></details>}
       {r.conflict&&<p>Chênh lệch giữa doanh thu theo ngày và tổng kỳ được theo dõi tại <a className="text-link" href="/doanh-thu">Đối soát doanh thu</a>.</p>}
-      {(r.conflictingRevenue||r.partialSales||r.partialRevenue)&&<p className="notice">Doanh thu hoặc số bán chưa đủ căn cứ trong phạm vi này. Báo cáo theo khoảng ngày chỉ lấy số bán theo kỳ khi phạm vi bao trọn kỳ.</p>}
+      {(r.conflictingRevenue||r.partialSales||r.partialRevenue)&&<div className="notice">
+        <p>Doanh thu hoặc số bán chưa đủ căn cứ trong phạm vi này. Báo cáo theo khoảng ngày chỉ lấy số bán theo kỳ khi phạm vi bao trọn kỳ.</p>
+        {r.partialSales&&r.containedPeriods.map(period=><a key={period.id} className="button" href={'/loi-nhuan?ky='+encodeURIComponent(period.id.slice(6))}>Xem {period.period}</a>)}
+      </div>}
     </section>
   </div>;
 }

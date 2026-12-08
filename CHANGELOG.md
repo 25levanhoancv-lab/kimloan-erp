@@ -147,3 +147,5 @@
 - Lưu lựa chọn tổng kỳ do chủ dự án xác nhận và bảo toàn các giao dịch doanh thu theo ngày.
 
 - Thống nhất chỉ tiêu lợi nhuận ròng sau chi phí đã ghi trên Tổng quan, Tính lợi nhuận và Excel. Nhóm chi phí đầu tư đã duyệt được tính riêng cho kỳ kiểm kê đợt 1 và chỉ tính một lần khi lũy kế.
+
+- Ghi nhận chi phí đầu tư đã duyệt trong báo cáo khoảng ngày bao trọn kỳ kiểm kê đợt 1. Hiển thị biên lợi nhuận cạnh kết quả chính và hướng dẫn mở kỳ khi bộ lọc cắt ngang kỳ.
