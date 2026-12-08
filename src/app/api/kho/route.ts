@@ -7,6 +7,7 @@ import { approve, cancelReceipt, grant, planEntry, postEntry, propose, setOpenin
 import { category, parseExcel, periodTemplate, processExcel, readPeriodExcel, template, xlsx } from '../../../server/stock-xlsx';
 import { closePeriod, periods } from '../../../server/stock-period';
 import { dateUntimed } from '../../../server/stock-period-unknown';
+import { skuOrder } from '../../../server/sku-order';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,7 @@ async function exportData(client: PoolClient, access: Access, query: URLSearchPa
   if (view === 'inventory') {
     const result = await inventory(client, access, f.search, 1, true);
     return xlsx(['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại','Giá trị tồn'], result.items.map(row =>
-      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity,'Chưa xác định']), 'KIMLOAN-ton-kho');
+      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity,row.inventoryValue??'Chưa xác định']), 'KIMLOAN-ton-kho');
   }
   const result = await listDocuments(client, access, view, { ...f, exportAll: true });
   const rows: (string | null)[][] = [];
@@ -94,8 +95,8 @@ export async function GET(request: Request) {
           check(actor.role === 'owner' || (['receiptWrite','saleWrite','saleEdit','count'] as const).some(access),
             'Tài khoản chưa được cấp quyền tra cứu sản phẩm.', 403);
           return json({ items: (await client.query(`
-            SELECT sku,name FROM products WHERE $1='' OR strpos(lower(sku),lower($1))>0 OR strpos(lower(name),lower($1))>0
-            ORDER BY sku LIMIT 50
+            SELECT p.sku,p.name FROM products p WHERE $1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0
+            ORDER BY ${skuOrder} LIMIT 50
           `, [text(query.get('q'), 'Tìm kiếm', 160)])).rows });
         case 'openingHistory':
           return json({ items: await openingHistory(client, actor) });

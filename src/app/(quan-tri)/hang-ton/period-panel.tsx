@@ -8,7 +8,7 @@ type Item={sku:string;name:string;unit:string;initial:string;received:string;ava
   sold:string;manual:string;adjustment:string;buy:string|null;retail:string|null;cost:string|null;revenue:string|null;gross:string|null;
   receipts:{code:string;at:string;quantity:string;price:string|null}[]};
 type Preview={items:Item[];issues:string[];token:string};
-type History={code:string;cutoff:string|null;recorded_at:string;snapshot:{title?:string;items:Item[]}};
+type History={code:string;cutoff:string|null;cutoffDate:string|null;recorded_at:string;snapshot:{title?:string;items:Item[]}};
 const columns=['STT','Mã hàng','Tên mặt hàng','Đơn vị tính','Tồn đầu kỳ','Nhập trong kỳ','Tổng có thể bán',
   'Tồn thực tế','Đã bán','Giá nhập','Giá bán','Giá vốn','Doanh thu lý thuyết','Lãi gộp lý thuyết'];
 const empty={sku:'',quantity:''};
@@ -85,7 +85,8 @@ export function PeriodPanel({onSaved}:{onSaved:(msg:string)=>void}) {
       <button className="button primary" disabled={busy||preview.issues.length>0} onClick={()=>inspect(true)}>Xác nhận chốt kỳ</button>
     </section>}
     <h3>Lịch sử các kỳ đã chốt</h3>
-    {history.map(h=><details key={h.code}><summary>{h.snapshot.title??h.code} · {h.cutoff?at(h.cutoff):'Chưa xác định'}</summary>
+    {history.map(h=><details key={h.code}><summary>{h.snapshot.title??h.code} · {h.cutoff?at(h.cutoff)
+      :h.cutoffDate?h.cutoffDate.split('-').reverse().join('/')+' · Giờ chưa xác định':'Chưa xác định'}</summary>
       <p>Ghi nhận vào hệ thống: {at(h.recorded_at)}</p>
       {!h.cutoff&&<form onSubmit={e=>{e.preventDefault();void action(async()=>{
         const r=await stockApi<{message:string}>({},{op:'period-date',code:h.code,cutoff:dateEdit});onSaved(r.message);setVersion(v=>v+1);

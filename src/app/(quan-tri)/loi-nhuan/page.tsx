@@ -26,7 +26,8 @@ export default async function Profit({searchParams}:{searchParams:Promise<{tu?:s
       <div className="table-scroll"><table><thead><tr><th>Kỳ</th><th>Mốc kiểm kê</th><th>Đã bán</th>
         <th>Giá vốn</th><th>Doanh thu lý thuyết</th><th>Lãi gộp lý thuyết</th></tr></thead>
         <tbody>{closed.map(row=><tr key={row.ref}><td>{row.snapshot.title??row.code}</td>
-          <td>{row.cutoff?new Date(row.cutoff).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa xác định'}</td>
+          <td>{row.cutoff?new Date(row.cutoff).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
+            :row.cutoffDate?row.cutoffDate.split('-').reverse().join('/')+' · Giờ chưa xác định':'Chưa xác định'}</td>
           <td>{BigInt(sum(row.snapshot.items,'sold')??'0').toLocaleString('vi-VN')}</td>
           {['cost','revenue','gross'].map(key=>{const value=sum(row.snapshot.items,key);return <td key={key}>{value===null?'Chưa xác định':money(value)}</td>;})}
         </tr>)}</tbody></table></div>

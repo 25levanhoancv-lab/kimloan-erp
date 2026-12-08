@@ -136,11 +136,18 @@ export function Warehouse() {
       </details>)}</section>}
     {busy && <p className="notice" role="status">Đang tải dữ liệu kho…</p>}
     {overview && <section className="panel table-panel">
-      <p className="stock-table-meta">{overview.clock ? 'Mốc tồn đầu: ' + at(overview.clock.opened_at) : 'Ngày giờ tồn đầu chưa xác định.'}
+      <p className="stock-table-meta">{overview.historicalOpening
+        ? 'Tồn đầu lịch sử trước đợt nhập ngày '+overview.historicalOpening.before_day.split('-').reverse().join('/')+' · Giờ chưa xác định'
+        : overview.clock?'Mốc tồn đầu: '+at(overview.clock.opened_at):'Ngày giờ tồn đầu chưa xác định.'}
         {overview.summary.unknownCount>0&&<> · Tồn đã xác định {fmt(overview.summary.knownQuantity)} · {overview.summary.unknownCount} mã chưa xác định</>}</p>
+      {overview.valuationVisible&&<p className="stock-table-meta">
+        <strong>{overview.summary.unknownValueCount>0?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn'}</strong>
+        {' · '+money(overview.summary.inventoryValue)}
+        {overview.summary.unknownValueCount>0&&<> · {overview.summary.unknownValueCount} mã chưa xác định giá trị</>}
+      </p>}
       <div className="table-scroll"><table><thead><tr><th>Mã hàng</th><th>Sản phẩm</th><th>Tồn đầu</th><th>Nhập</th><th>Bán</th><th>Tăng</th><th>Giảm</th><th>Tồn</th><th>Giá trị tồn</th></tr></thead>
         <tbody>{overview.items.map(item => <tr key={item.id}><td><button className="stock-link" type="button" onClick={() => { setStockAt(''); void showLedger(item.id); }}>{item.sku}</button></td><td>{item.name}</td>
-          {[item.opening,item.received,item.sold,item.up,item.down,item.quantity].map((value, index) => <td key={index}>{fmt(value)}</td>)}<td>Chưa xác định</td></tr>)}</tbody>
+          {[item.opening,item.received,item.sold,item.up,item.down,item.quantity].map((value, index) => <td key={index}>{fmt(value)}</td>)}<td>{money(item.inventoryValue)}</td></tr>)}</tbody>
       </table></div>
       {overview.items.length === 0 && <p className="empty muted">Không tìm thấy sản phẩm.</p>}
     </section>}

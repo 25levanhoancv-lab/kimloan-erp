@@ -31,6 +31,7 @@ export default async function Detail({ params, searchParams }: {
     </div>
     <div className="dashboard-grid price-grid">
       <div className="panel"><h2>Tồn hiện tại</h2><strong>{stock.snapshot?.quantity ?? 'Chưa xác định'}</strong></div>
+      <div className="panel"><h2>Giá trị tồn</h2><strong>{stock.inventoryValue===null?'Chưa xác định':money(stock.inventoryValue)}</strong></div>
       <div className="panel"><h2>Đã bán từ tồn đầu</h2><strong>{stock.opening ? stock.snapshot?.sold ?? 'Chưa xác định' : 'Chưa xác định'}</strong></div>
       <div className="panel"><h2>Lãi gộp mỗi đơn vị</h2><strong>{margin===null?'Chưa xác định':money(String(margin))}</strong></div>
       <div className="panel"><h2>Tỷ suất lợi nhuận</h2><strong>{ratio===null?'Chưa xác định':ratio.toLocaleString('vi-VN',{maximumFractionDigits:2})+'%'}</strong></div>

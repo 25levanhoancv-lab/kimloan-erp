@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { Account } from './auth';
 import { check, identifier, moment, permissions, text, type Kind } from './stock-input';
 import { movements, need, opening, stockSummary, type Access, type Item } from './stock-ledger';
+import { skuOrder } from './sku-order';
 
 export const views = ['inventory', 'receipts', 'sales', 'counts'] as const;
 export type View = typeof views[number];
@@ -31,10 +32,10 @@ export async function settings(client: PoolClient, actor: Account) {
 }
 
 type InventoryRow = Item & {
-  opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null;
+  opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null; inventoryValue: string|null;
 };
 
-async function allInventory(client: PoolClient, search: string) {
+async function allInventory(client: PoolClient, search: string, valuationVisible: boolean) {
   const rows = (await client.query<InventoryRow>(`
     WITH untimed AS (
       SELECT (item->>'id')::bigint AS product_id,(item->>'sold')::bigint AS sold
@@ -56,23 +57,33 @@ async function allInventory(client: PoolClient, search: string) {
       FROM activity a LEFT JOIN warehouse_clock w ON true LEFT JOIN untimed u ON u.product_id=a.product_id
       WHERE u.product_id IS NOT NULL OR w.opened_at IS NULL OR a.starts_at>w.opened_at
       GROUP BY a.product_id
+    ), historical_prices AS (
+      SELECT l.product_id,CASE WHEN count(*)=count(l.unit_price) AND count(DISTINCT l.unit_price)=1
+        THEN min(l.unit_price) END AS unit_price
+      FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
+      WHERE $2::boolean AND d.kind='receipt' AND NOT d.canceled
+      GROUP BY l.product_id
+    ), balances AS (
+      SELECT p.id,p.sku,p.name,CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END AS opening,
+        coalesce(t.received,0) AS received,coalesce(t.sold,0)+coalesce(u.sold,0) AS sold,
+        coalesce(t.up,0) AS up,coalesce(t.down,0) AS down
+      FROM products p LEFT JOIN opening_stock o ON p.id=o.product_id LEFT JOIN totals t ON t.product_id=p.id
+        LEFT JOIN untimed u ON u.product_id=p.id
     )
-    SELECT p.id,p.sku,p.name,(CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END)::text AS opening,
-      COALESCE(t.received,0)::text AS received,(COALESCE(t.sold,0)+COALESCE(u.sold,0))::text AS sold,
-      COALESCE(t.up,0)::text AS up,COALESCE(t.down,0)::text AS down,
-      ((CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END)+COALESCE(t.received,0)
-        -COALESCE(t.sold,0)-COALESCE(u.sold,0)+COALESCE(t.up,0)-COALESCE(t.down,0))::text AS quantity
-    FROM products p LEFT JOIN opening_stock o ON p.id=o.product_id LEFT JOIN totals t ON t.product_id=p.id
-      LEFT JOIN untimed u ON u.product_id=p.id
+    SELECT p.id,p.sku,p.name,p.opening::text,p.received::text,p.sold::text,p.up::text,p.down::text,
+      balance.quantity::text,(balance.quantity*h.unit_price)::text AS "inventoryValue"
+    FROM balances p LEFT JOIN historical_prices h ON h.product_id=p.id
+    CROSS JOIN LATERAL (SELECT p.opening+p.received-p.sold+p.up-p.down AS quantity) balance
     WHERE $1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0
-    ORDER BY p.sku
-  `, [search])).rows;
+    ORDER BY ${skuOrder}
+  `, [search,valuationVisible])).rows;
   return rows;
 }
 
 export async function inventory(client: PoolClient, access: Access, search: string, page: number, exportAll = false) {
   need(access, 'stock');
-  const rows = await allInventory(client, search);
+  const valuationVisible=access('purchase');
+  const rows = await allInventory(client, search, valuationVisible);
   check(!exportAll || rows.length <= 2000, 'Hãy thu hẹp bộ lọc để xuất tối đa 2.000 sản phẩm.');
   const summary = { received: 0n, sold: 0n, up: 0n, down: 0n, quantity: 0n };
   for (const item of rows) {
@@ -83,12 +94,18 @@ export async function inventory(client: PoolClient, access: Access, search: stri
     if (item.quantity != null) summary.quantity += BigInt(item.quantity);
   }
   const complete = rows.length > 0 && rows.every(item => item.quantity != null);
+  const valued=rows.filter(item=>item.inventoryValue!==null);
+  const inventoryValue=valued.length?String(valued.reduce((sum,item)=>sum+BigInt(item.inventoryValue!),0n)):null;
   const clock = (await client.query('SELECT opened_at,version FROM warehouse_clock')).rows[0] ?? null;
+  const historicalOpening = (await client.query<{before_day:string}>(`
+    SELECT to_char((after_data->>'openingBefore')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS before_day
+    FROM stock_audit WHERE entity='period' AND operation='close-unknown' ORDER BY id LIMIT 1
+  `)).rows[0] ?? null;
   return {
-    clock, total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
+    clock,historicalOpening,valuationVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
       knownQuantity: String(summary.quantity), unknownCount: rows.filter(item=>item.quantity===null).length,
-      quantity: complete ? String(summary.quantity) : null },
+      quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length },
   };
 }
 
@@ -100,7 +117,8 @@ export async function inventoryDetail(client: PoolClient, access: Access, raw: u
   const base = await opening(client, id);
   const rows = await movements(client, id);
   const snapshot = stockSummary(base, rows, asOf ? moment(asOf) : undefined);
-  return { product, opening: base ? {...base,at:base.orderingOnly?null:base.at} : null, snapshot: snapshot ? { ...snapshot, hash: undefined } : null,
+  const valuation = !asOf&&access('purchase') ? (await allInventory(client,product.sku,true)).find(item=>item.id===id)?.inventoryValue??null : null;
+  return { product, inventoryValue:valuation, opening: base ? {...base,at:base.orderingOnly?null:base.at} : null, snapshot: snapshot ? { ...snapshot, hash: undefined } : null,
     movements: rows.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 250)
       .map(row=>row.untimed?{...row,start:null}:row) };
 }
@@ -165,7 +183,7 @@ export async function documentDetail(client: PoolClient, access: Access, raw: un
     FROM stock_document_lines l JOIN products p ON p.id=l.product_id
     LEFT JOIN stock_adjustments a ON a.count_id=l.document_id AND a.product_id=l.product_id
     LEFT JOIN users maker ON maker.id=a.requested_by LEFT JOIN users approver ON approver.id=a.approved_by
-    WHERE l.document_id=$1 AND l.version=$2 ORDER BY p.sku
+    WHERE l.document_id=$1 AND l.version=$2 ORDER BY ${skuOrder}
   `, [id, document.version])).rows;
   const history = (await client.query(`
     SELECT a.operation,a.happened_at,a.reason,u.display_name

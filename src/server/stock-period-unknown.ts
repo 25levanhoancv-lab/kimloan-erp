@@ -2,7 +2,7 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import type { Account } from './auth';
 import { check, integer, moment, record, text } from './stock-input';
-import { audit, checksum } from './stock-ledger';
+import { audit, checksum, localStockDay } from './stock-ledger';
 
 export async function previewUntimed(client: PoolClient, actor: Account, value: unknown) {
   check(actor.role==='owner','Chỉ chủ dự án được chốt kỳ kiểm kê.',403);
@@ -69,10 +69,32 @@ export async function dateUntimed(client:PoolClient, actor:Account, value:unknow
     SELECT entity_id,after_data FROM stock_audit WHERE entity='period' AND operation='close-unknown' AND entity_id=$1
       AND NOT EXISTS (SELECT 1 FROM stock_audit d WHERE d.entity='period' AND d.operation='date' AND d.entity_id=$1)`,[input.code])).rows;
   check(row&&at>row.after_data.anchor&&Date.parse(at)<=Date.now(),'Mốc mới phải sau đợt nhập cuối cùng và chưa được bổ sung.',409);
+  const [day]=(await client.query<{date:string}>(`SELECT after_data->>'date' AS date FROM stock_audit
+    WHERE entity='period' AND operation='date-day' AND entity_id=$1 ORDER BY id DESC LIMIT 1`,[input.code])).rows;
+  check(!day||day.date===localStockDay(at),'Giờ kiểm kê phải thuộc ngày đã xác nhận.',409);
   const later=await client.query(`SELECT 1 FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
     WHERE NOT d.canceled AND d.starts_at>$1 AND d.starts_at<=$2 AND l.product_id=ANY($3::bigint[]) LIMIT 1`,
     [row.after_data.anchor,at,row.after_data.items.map(i=>i.id)]);
   check(!later.rowCount,'Mốc mới chồng lên giao dịch đã ghi sau kỳ. Cần đối soát.',409);
   await audit(client,actor,'period',row.entity_id,'date',null,{cutoff:at});
   return {message:'Đã bổ sung ngày giờ kiểm kê.'};
+}
+
+export async function confirmUntimedDay(client:PoolClient,actor:Account,code:string,date:string) {
+  check(actor.role==='owner','Chỉ chủ dự án được bổ sung mốc kiểm kê.',403);
+  check(/^\d{4}-\d{2}-\d{2}$/.test(date)&&localStockDay(moment(date+'T00:00'))===date,'Ngày kiểm kê không hợp lệ.');
+  const [row]=(await client.query<{after_data:{anchor:string;items:{id:string}[]}}>(`
+    SELECT after_data FROM stock_audit WHERE entity='period' AND operation='close-unknown' AND entity_id=$1`,[code])).rows;
+  check(row&&localStockDay(row.after_data.anchor)<date,'Ngày xác nhận phải sau ngày của đợt nhập cuối.',409);
+  const previous=(await client.query<{operation:string;day:string}>(`
+    SELECT operation,coalesce(after_data->>'date',to_char((after_data->>'cutoff')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD')) AS day
+    FROM stock_audit WHERE entity='period' AND operation IN ('date','date-day') AND entity_id=$1`,[code])).rows;
+  check(previous.every(r=>r.day===date),'Ngày xác nhận xung đột với mốc đã lưu.',409);
+  if(previous.length) return;
+  const overlap=await client.query(`
+    SELECT 1 FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
+    WHERE NOT d.canceled AND d.starts_at>$1 AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date<=$2
+      AND l.product_id=ANY($3::bigint[]) LIMIT 1`,[row.after_data.anchor,date,row.after_data.items.map(i=>i.id)]);
+  check(!overlap.rowCount,'Có giao dịch đã ghi trong khoảng chưa xác định giờ kiểm kê.',409);
+  await audit(client,actor,'period',code,'date-day',null,{date},'Kiệt xác nhận ngày kiểm kê. Giờ chưa xác định.');
 }

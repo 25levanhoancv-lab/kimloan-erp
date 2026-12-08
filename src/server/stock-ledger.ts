@@ -8,6 +8,7 @@ import { check, type Kind, type Permission } from './stock-input';
 export type Opening = { at: string; quantity: string; orderingOnly?: boolean };
 export type Movement = { id: string; version: number; kind: Kind | 'adjust'; start: string; end: string | null; quantity: string; atClose?: boolean; untimed?: boolean };
 export type Item = { id: string; sku: string; name: string };
+export const localStockDay = (instant:string) => new Date(Date.parse(instant)+7*60*60*1000).toISOString().slice(0,10);
 type EntryRow = { id: string; version: number; kind: Kind; starts_at: Date; ends_at: Date | null; quantity: string; code: string };
 type AdjustmentRow = { id: string; starts_at: Date; quantity: string };
 
@@ -72,11 +73,13 @@ export async function opening(client: PoolClient, id: string): Promise<Opening |
 }
 
 export async function untimedPeriod(client:PoolClient,id:string) {
-  const {rows:[row]}=await client.query<{openingBefore:string;anchor:string;sold:string;actual:string;cutoff:string|null;code:string}>(`
+  const {rows:[row]}=await client.query<{openingBefore:string;anchor:string;sold:string;actual:string;cutoff:string|null;cutoffDate:string|null;code:string}>(`
     SELECT a.entity_id AS code, a.after_data->>'openingBefore' AS "openingBefore",a.after_data->>'anchor' AS anchor,
       item->>'sold' AS sold,item->>'actual' AS actual,
       (SELECT d.after_data->>'cutoff' FROM stock_audit d WHERE d.entity='period' AND d.operation='date'
-        AND d.entity_id=a.entity_id ORDER BY d.id DESC LIMIT 1) AS cutoff
+        AND d.entity_id=a.entity_id ORDER BY d.id DESC LIMIT 1) AS cutoff,
+      (SELECT d.after_data->>'date' FROM stock_audit d WHERE d.entity='period' AND d.operation='date-day'
+        AND d.entity_id=a.entity_id ORDER BY d.id DESC LIMIT 1) AS "cutoffDate"
     FROM stock_audit a CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
     WHERE a.entity='period' AND a.operation='close-unknown' AND item->>'id'=$1`,[id]);
   return row;
@@ -166,6 +169,8 @@ export function overlaps(start: string, end: string | null, row: Movement) {
 export async function ensureUnclosed(client: PoolClient, id: string, from: string) {
   const snapshot=await untimedPeriod(client,id);
   check(!snapshot||from>(snapshot.cutoff??snapshot.anchor),'Giao dịch nằm trước kỳ kiểm kê đã chốt.',409);
+  check(!snapshot?.cutoffDate||snapshot.cutoff||localStockDay(from)>snapshot.cutoffDate,
+    'Giao dịch thuộc ngày kiểm kê chưa xác định giờ hoặc trước ngày đó.',409);
   const closed=(await client.query(`SELECT 1 FROM stock_documents d JOIN stock_document_lines l
     ON l.document_id=d.id AND l.version=d.version
     WHERE l.product_id=$1 AND d.kind='count' AND left(d.code,5)='KKKY-' AND d.starts_at >= $2 LIMIT 1`,[id,from])).rowCount;

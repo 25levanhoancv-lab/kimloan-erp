@@ -2,15 +2,18 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import type { Account } from './auth';
 import { check, integer, moment, record, text } from './stock-input';
-import { assertStock, audit, checksum, movements, opening, stockSummary, untimedPeriod, type Movement } from './stock-ledger';
+import { assertStock, audit, checksum, localStockDay, movements, opening, stockSummary, untimedPeriod, type Movement } from './stock-ledger';
+import { skuOrder } from './sku-order';
 
 export async function periods(client: PoolClient, actor: Account) {
   check(actor.role==='owner','Chỉ chủ dự án được xem và chốt kỳ kiểm kê.',403);
   const {rows}=await client.query(`SELECT a.after_data AS snapshot,a.entity_id AS ref,a.happened_at AS recorded_at,
-    coalesce(d.code,a.entity_id) AS code,coalesce(d.starts_at,stamp.cutoff::timestamptz) AS cutoff FROM stock_audit a
+    coalesce(d.code,a.entity_id) AS code,coalesce(d.starts_at,stamp.cutoff::timestamptz) AS cutoff,day."cutoffDate" FROM stock_audit a
     LEFT JOIN stock_documents d ON d.id::text=a.entity_id
     LEFT JOIN LATERAL (SELECT x.after_data->>'cutoff' AS cutoff FROM stock_audit x WHERE x.entity='period'
       AND x.operation='date' AND x.entity_id=a.entity_id ORDER BY x.id DESC LIMIT 1) stamp ON true
+    LEFT JOIN LATERAL (SELECT x.after_data->>'date' AS "cutoffDate" FROM stock_audit x WHERE x.entity='period'
+      AND x.operation='date-day' AND x.entity_id=a.entity_id ORDER BY x.id DESC LIMIT 1) day ON true
     WHERE a.entity='period' AND a.operation IN ('close','close-unknown')
     ORDER BY a.id DESC LIMIT 100`);
   return rows;
@@ -35,7 +38,7 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
   const products=(await client.query<{id:string;sku:string;name:string;unit:string;retail:string|null}>(`
     SELECT p.id,p.sku,p.name,p.unit,h.retail_price::text AS retail FROM products p
     LEFT JOIN LATERAL (SELECT retail_price FROM product_prices WHERE product_id=p.id ORDER BY effective_at DESC,id DESC LIMIT 1) h ON true
-    WHERE p.sku=ANY($1) ORDER BY p.sku`,[[...entries.keys()]])).rows;
+    WHERE p.sku=ANY($1) ORDER BY ${skuOrder}`,[[...entries.keys()]])).rows;
   check(products.length===entries.size,'Có mã hàng không tồn tại.');
   const effective=new Date(end-1).toISOString();
   const items=[];
@@ -47,6 +50,8 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
         ON l.document_id=d.id AND l.version=d.version
       WHERE d.kind='count' AND left(d.code,5)='KKKY-' AND l.product_id=$1 ORDER BY d.starts_at DESC LIMIT 1`,[p.id])).rows;
     const first=await untimedPeriod(client,p.id);
+    check(!first?.cutoffDate||first.cutoff||localStockDay(cutoff)>first.cutoffDate,
+      'Kỳ tiếp theo phải sau ngày kiểm kê trước khi chưa biết giờ của kỳ trước.',409);
     const start=prior?.at.toISOString()??first?.cutoff??first?.anchor??base?.at;
     check(base&&start&&start<effective,'Chưa có tồn đầu hoặc ngày kiểm kê phải sau mốc chốt của '+p.sku+'.',409);
     const ledger=await movements(client,p.id);

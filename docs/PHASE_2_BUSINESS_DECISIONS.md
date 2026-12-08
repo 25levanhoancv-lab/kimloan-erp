@@ -34,3 +34,7 @@ Kiệt đã nghiệm thu giai đoạn 1 và phê duyệt triển khai giai đo�
 Phương thức chính là ghi tồn thực tế và chốt kỳ kiểm kê. Số bán của từng mã bằng tồn thực tế kỳ trước cộng nhập và điều chỉnh đã duyệt có dấu, trừ tồn thực tế kỳ này. Số đã bán thủ công được khấu trừ khi ghi phần bổ sung. Ghi nhận tồn thực tế và phần bán bổ sung trong cùng giao dịch. Tồn cuối làm cơ sở kỳ tiếp theo. Phiếu và lịch sử đã chốt được bảo toàn.
 
 Kỳ lịch sử đầu tiên có thể được ghi với ngày giờ chưa xác định. Kỳ đó lưu các phiếu nhập đã xác nhận thuộc kỳ, số tồn đầu đã xác nhận và bảng kiểm kê chi tiết. Ngày ghi vào hệ thống lưu riêng. Khi bổ sung ngày giờ, hệ thống kiểm tra thứ tự các chứng từ. Số bán suy ra qua kiểm kê được xem theo kỳ, không phân bổ theo ngày. Khi thiếu số đếm, mã hàng tiếp tục ở trạng thái chưa xác định.
+
+### Giá trị tồn theo giá nhập đã ghi
+
+Mã có tồn xác định và đúng một đơn giá nhập thống nhất trong các dòng phiếu nhập còn hiệu lực được tính theo số lượng tồn nhân đơn giá lịch sử. Nếu thiếu số tồn, thiếu giá hoặc có nhiều đơn giá nhập, giá trị tiếp tục hiển thị Chưa xác định. Khi còn mã chưa tính được, hiển thị tổng giá trị tồn đã xác định. Quy tắc này không chọn phương pháp giá vốn cho các mã nhiều giá.

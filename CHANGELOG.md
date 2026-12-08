@@ -117,3 +117,9 @@
 - Bổ sung nhập tồn thực tế bằng tay hoặc Excel, xem trước và chốt kỳ. Tồn cuối làm căn cứ của kỳ sau, với đối soát đợt nhập và điều chỉnh đã duyệt.
 - Lưu kỳ lịch sử chưa biết ngày giờ theo thứ tự chứng từ. Cập nhật danh mục tồn, số bán lũy kế, xếp hạng và lợi nhuận theo kỳ.
 - Kiểm thử trên bản phục hồi trước khi ghi dữ liệu thực. Đã đối chiếu số bán thủ công để tránh trừ tồn hai lần, khóa thao tác ảnh hưởng các kỳ đã chốt và giữ mốc chưa biết ngoài báo cáo theo ngày.
+
+### Hiển thị giá trị tồn kho theo giá nhập lịch sử
+
+- Tính giá trị tồn từ phiếu nhập còn hiệu lực, hiển thị theo mã và tổng trên kho, danh mục chi tiết và Tổng quan. Mã có giá nhập không thống nhất hoặc thiếu căn cứ tiếp tục chưa xác định.
+- Sắp xếp mã theo thứ tự số tự nhiên. Lưu ngày kiểm kê đã xác nhận riêng với giờ. Hiển thị tồn đầu lịch sử theo mốc trước phiếu nhập.
+- Kiểm thử trên bản phục hồi với giá danh mục thay đổi, phiếu nhập có giá khác và phiếu đã hủy. Đối soát từng mã và xác nhận sổ nhập, bán, tồn giữ nguyên.

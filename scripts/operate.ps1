@@ -112,7 +112,7 @@ try {
   $env:KIMLOAN_DB_PORT=[string]$dbPort
   $env:KIMLOAN_DB_USER='kimloan_operating'
   $env:KIMLOAN_DB_PASSWORD=Read-ProtectedSecret ([IO.File]::ReadAllText((Join-Path $store 'operation-database.dpapi')))
-  $env:KIMLOAN_DIST_DIR='.next-period'
+  $env:KIMLOAN_DIST_DIR='.next-valuation'
   $env:NEXT_TELEMETRY_DISABLED='1'
   try {
     $stamp=Get-Date -Format yyyyMMdd-HHmmss-fff

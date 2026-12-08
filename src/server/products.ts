@@ -1,4 +1,5 @@
 import 'server-only';
+import { skuOrder } from './sku-order';
 import { database } from './db';
 
 export type Product = {
@@ -28,7 +29,7 @@ export async function listProducts(search: string, page: number) {
   const where = "WHERE $1 = '' OR strpos(lower(p.sku), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0";
   const [items, total] = await Promise.all([
     database().query<Product>(
-      `SELECT ${columns} FROM products p ${latestPrice} ${where} ORDER BY p.sku LIMIT 20 OFFSET $2`,
+      `SELECT ${columns} FROM products p ${latestPrice} ${where} ORDER BY ${skuOrder} LIMIT 20 OFFSET $2`,
       [search, (page - 1) * 20],
     ),
     database().query<{ count: string }>(`SELECT count(*) FROM products p ${where}`, [search]),

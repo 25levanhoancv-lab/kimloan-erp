@@ -46,3 +46,5 @@ Website giai đoạn 2 dùng http://127.0.0.1:3104/. Tập lệnh dùng PostgreS
 Mở **Hàng tồn & đã bán → Kiểm kê → Chốt bán theo kiểm kê**. Chọn ngày giờ kiểm kê thực tế và nhập mã, số tồn, hoặc tải mẫu Excel của kỳ. Kiểm tra bảng xem trước và mở chi tiết từng mã để đối chiếu các đợt nhập, lượng bán đã ghi và điều chỉnh. Chọn **Xác nhận chốt kỳ** khi đủ căn cứ.
 
 Mã có số tồn chưa biết cần để ngoài lần chốt. Nếu một dòng đã có mã nhưng để trống số đếm, hãy kiểm đếm trước hoặc bỏ dòng khỏi bản nháp. Danh sách kỳ đã chốt nằm bên dưới bảng, và có ô bổ sung ngày giờ cho kỳ lịch sử đang thiếu mốc. Số liệu tài chính của các kỳ đã chốt xem riêng trong **Tính lợi nhuận**.
+
+Giá trị tồn xem trong cột **Giá trị tồn**, phần chi tiết sản phẩm hoặc ô tổng trên **Tổng quan**. Tổng đã xác định chỉ cộng các mã đủ căn cứ. Lịch sử kiểm kê có thể hiển thị ngày đã xác nhận cùng trạng thái giờ chưa xác định.

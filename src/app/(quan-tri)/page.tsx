@@ -29,6 +29,7 @@ export default async function Dashboard() {
           ['Doanh thu',metrics.totals.revenue,true],['Chi phí đã ghi',metrics.totals.expense,true],
           ['Lợi nhuận ròng',metrics.totals.net,true],['Số lượng nhập',metrics.totals.received,false],
           ['Số lượng bán',metrics.totals.sold,false],['Số lượng tồn',stock?.summary.quantity??null,false],
+          [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
         ].map(([title,value,inVnd])=><div className="panel dashboard-card" key={String(title)}>
           <h2>{title}</h2><strong>{typeof value !== 'string' ? 'Chưa xác định' : inVnd ? money(value) : BigInt(value).toLocaleString('vi-VN')}</strong>
         </div>)}

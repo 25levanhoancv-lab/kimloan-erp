@@ -43,7 +43,9 @@
     ".next-finance/types/**/*.ts",
     ".next-finance/dev/types/**/*.ts",
     ".next-period/types/**/*.ts",
-    ".next-period/dev/types/**/*.ts"
+    ".next-period/dev/types/**/*.ts",
+    ".next-valuation/types/**/*.ts",
+    ".next-valuation/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
