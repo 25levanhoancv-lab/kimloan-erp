@@ -154,3 +154,5 @@
 - Chuẩn bị hỗ trợ ghi dữ liệu qua tên miền HTTPS bằng danh sách nguồn được phép và cookie bảo mật. Giữ chế độ truy cập cục bộ, chuẩn bị cấu hình Caddy và xác nhận tài khoản kiểm thử đã vô hiệu hóa trên cơ sở dữ liệu kinh doanh.
 
 - Chuẩn bị lối vận hành ngrok miễn phí cùng ERP cục bộ, nhập cấu hình qua cửa sổ Windows, giới hạn lượt thử đăng nhập và chặn API tích hợp ở gateway. Không thay đổi modem, tường lửa hoặc giao dịch kinh doanh.
+
+- Sửa biểu mẫu cục bộ cấu hình ngrok. Kiểm tra nguồn và mã phiên biểu mẫu, chuyển mã qua kênh riêng cho PowerShell, xác minh bản mã hóa DPAPI trước khi lưu và hiển thị nguyên nhân khi lưu thất bại.

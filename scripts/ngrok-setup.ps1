@@ -1,4 +1,4 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $root=Split-Path -Parent $PSScriptRoot
 $dialog=New-Object Windows.Forms.Form
@@ -17,6 +17,10 @@ Add-Label 'Địa chỉ HTTPS miễn phí từ mục Domains của ngrok' 16
 $hostInput=New-Object Windows.Forms.TextBox
 $hostInput.SetBounds(16,38,448,24)
 $dialog.Controls.Add($hostInput)
+$existingHostFile=Join-Path $root 'private-data/ngrok-host.txt'
+if(Test-Path -LiteralPath $existingHostFile){
+  $hostInput.Text='https://'+[IO.File]::ReadAllText($existingHostFile).Trim()
+}
 Add-Label 'Authtoken ngrok (dán riêng mã, không dán cả dòng lệnh)' 76
 $authInput=New-Object Windows.Forms.TextBox
 $authInput.UseSystemPasswordChar=$true
