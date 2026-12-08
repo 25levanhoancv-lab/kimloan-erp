@@ -1,0 +1,25 @@
+import Link from 'next/link';
+import { LogOut, ShoppingBag } from 'lucide-react';
+import { requireUser } from '../../server/auth';
+import { logoutAction } from '../actions';
+import { Navigation } from '../ui';
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  return <div className="shell">
+    <aside className="sidebar">
+      <Link className="brand" href="/"><span className="brand-mark"><ShoppingBag size={21}/></span><span>KIM LOAN ERP<small>Chi nhánh Túy Loan</small></span></Link>
+      <Navigation/>
+    </aside>
+    <div className="workspace">
+      <header className="topbar">
+        <div className="top-title"><Navigation mobile/><span>Chi nhánh <strong>Túy Loan</strong></span></div>
+        <div className="account"><span className="avatar" aria-hidden="true">{user.display_name.charAt(0)}</span>
+          <span><strong>{user.display_name}</strong><small>{user.role === 'owner' ? 'Chủ dự án' : 'Người quản lý'}</small></span>
+          <form action={logoutAction}><button className="icon-button" type="submit" aria-label="Đăng xuất" title="Đăng xuất"><LogOut size={19}/></button></form>
+        </div>
+      </header>
+      <main className="main">{children}</main>
+    </div>
+  </div>;
+}

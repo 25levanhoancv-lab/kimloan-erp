@@ -30,5 +30,21 @@
 
 ### Đang chờ
 
-- Kiệt phê duyệt kế hoạch kỹ thuật trước khi bắt đầu lập trình.
+- Kiệt nghiệm thu bản chạy thử giai đoạn 1 và duyệt riêng giai đoạn 2.
 - Kết nối kho GitHub Private khi Kiệt tạo hoặc cung cấp kho.
+
+## 08/12/2026
+
+### Giai đoạn 1
+
+- Khởi tạo Next.js App Router, React, TypeScript và PostgreSQL cục bộ. Thêm migration, hai tài khoản thử và danh mục giả lập.
+- Dựng giao diện tiếng Việt, bảy mục điều hướng, đăng nhập và đăng xuất, danh mục thêm/sửa/tìm kiếm, giá theo lịch sử và nhật ký chỉnh sửa.
+- Giới hạn xem và sửa danh mục ở vai trò chủ dự án. Mật khẩu ứng dụng được băm bằng scrypt và mật khẩu kiểm thử được mã hóa bằng DPAPI cho tài khoản Windows.
+- Đã chạy kiểm tra TypeScript, bản dựng Next.js, npm audit và sáu nhóm kiểm thử Chromium. Đã mở địa chỉ cục bộ bằng lệnh khởi chạy Microsoft Edge và nhận HTTP 200.
+
+### Lỗi và cách xử lý
+
+- npm và lượt dựng Next.js đầu tiên gặp lỗi EPERM khi tạo thư mục. Chuẩn bị đường dẫn cài đặt tương thích, cài thư viện và dựng lại thành công.
+- PowerShell mặc định chặn tập lệnh. Kiệt đồng ý RemoteSigned chỉ trong tiến trình chạy tập lệnh.
+- initdb chờ mật khẩu trong chế độ tương tác, sau đó khởi tạo thành công bằng luồng nội bộ truyền bí mật trong bộ nhớ. Playwright với Edge không khởi chạy được trong môi trường kiểm thử, nên chuyển sang Chromium Headless Shell.
+- Phiên máy chủ nền khép lại khi lệnh khởi chạy kết thúc. Bản chạy thử được giữ trong một phiên đang chạy và có lệnh khởi động lại.

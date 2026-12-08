@@ -26,8 +26,15 @@ Các công cụ chạy từ thư mục `tools/` của dự án. Để gọi bằ
 
 - Đã chuẩn bị môi trường và tài liệu quản lý dự án.
 - Đã nhận và đối chiếu đủ bảy tài liệu nghiệp vụ phiên bản 1.0 trong `docs/`. Phạm vi chỉ gồm chi nhánh Túy Loan.
-- Chờ Kiệt phê duyệt kế hoạch kỹ thuật. Chưa bắt đầu lập trình và chưa triển khai online.
+- Kiệt đã phê duyệt triển khai giai đoạn 1. Bản chạy thử cục bộ có đăng nhập, quyền chủ dự án và quản lý, danh mục sản phẩm, lịch sử giá và các trang khung. Chờ Kiệt nghiệm thu giai đoạn 1.
 - Giữ nguyên công thức tài chính 1.0. Tỷ suất khuyến mãi và mất hàng chờ Kiệt phê duyệt mẫu số.
 - Git cục bộ đã được khởi tạo trên nhánh `main`. Chưa kết nối GitHub.
 - Để dữ liệu nghiệp vụ thật trong `private-data/` và giữ thông tin bảo mật bên ngoài mã nguồn. Xem danh sách tệp Git chuẩn bị lưu trước mỗi commit.
 - Quy tắc làm việc nằm trong `AGENTS.md`. Lịch sử phát triển và lỗi được ghi trong `CHANGELOG.md`.
+
+## Bản chạy thử giai đoạn 1
+
+- Địa chỉ cục bộ là http://127.0.0.1:3000/. PostgreSQL 18.7 lắng nghe tại 127.0.0.1:55432.
+- Từ thư mục dự án, chạy `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local.ps1 Run`. Kiệt đã phê duyệt RemoteSigned trong tiến trình chạy tập lệnh.
+- Dùng chế độ `Credentials` để xem tài khoản và mật khẩu kiểm thử ngay trên máy. Tệp lưu bí mật được bảo vệ bằng DPAPI và nằm ngoài Git.
+- Tài khoản quản lý chỉ có quyền mặc định hạn chế. Dữ liệu trong bản thử là giả lập. Giai đoạn 2 và triển khai online chờ phê duyệt riêng.
