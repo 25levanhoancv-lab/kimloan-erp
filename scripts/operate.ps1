@@ -114,12 +114,31 @@ try {
   $env:KIMLOAN_DB_PASSWORD=Read-ProtectedSecret ([IO.File]::ReadAllText((Join-Path $store 'operation-database.dpapi')))
   $env:KIMLOAN_DIST_DIR='.next-business-ui'
   $env:KIMLOAN_HTTPS_HOST='kimloan-tuyloan.duckdns.org'
+  $env:KIMLOAN_NGROK_HOST=$null
+  $env:NGROK_AUTHTOKEN=$null
+  $ngrokHostFile=Join-Path $store 'ngrok-host.txt'
+  $ngrokTokenFile=Join-Path $store 'ngrok-auth.dpapi'
+  if ((Test-Path -LiteralPath $ngrokHostFile) -and (Test-Path -LiteralPath $ngrokTokenFile)) {
+    $remoteHost=[IO.File]::ReadAllText($ngrokHostFile).Trim()
+    if ($remoteHost -cmatch '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ngrok-free\.(app|dev)$') {
+      try {
+        $env:NGROK_AUTHTOKEN=Read-ProtectedSecret ([IO.File]::ReadAllText($ngrokTokenFile))
+        $env:KIMLOAN_HTTPS_HOST=$remoteHost
+        $env:KIMLOAN_NGROK_HOST=$remoteHost
+      } catch {
+        Write-Output 'Khong doc duoc cau hinh ngrok. ERP cuc bo van khoi dong.'
+      }
+    }
+  }
   $env:NEXT_TELEMETRY_DISABLED='1'
   try {
     $stamp=Get-Date -Format yyyyMMdd-HHmmss-fff
     $app=Start-Process -FilePath $node -ArgumentList "scripts/operation-web.mjs $run" -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput "work/operation-$stamp.log" -RedirectStandardError "work/operation-$stamp.err.log"
     [IO.File]::WriteAllText($runRecord,$run)
-  } finally { [Environment]::SetEnvironmentVariable('KIMLOAN_DB_PASSWORD',$null,'Process') }
+  } finally {
+    [Environment]::SetEnvironmentVariable('KIMLOAN_DB_PASSWORD',$null,'Process')
+    [Environment]::SetEnvironmentVariable('NGROK_AUTHTOKEN',$null,'Process')
+  }
  }
  $ready=$false
  for($i=0;$i -lt 30;$i++) {

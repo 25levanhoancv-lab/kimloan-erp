@@ -102,3 +102,6 @@ Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. D
 - Cấu hình dự kiến dùng Caddy trên TCP 443 với xác thực chứng chỉ ACME qua TLS. DNS công cộng phải trỏ tới IP ngoài của modem và đường truyền phải nhận kết nối đến.
 - Caddy ghi đè Host và thông tin HTTPS khi chuyển yêu cầu tới ERP trên loopback. Endpoint tích hợp cục bộ bị chặn ở Caddy. PostgreSQL chỉ phục vụ trên loopback.
 - Chỉ mở cổng sau khi được phê duyệt; nghiệm thu từ mạng di động trước khi chia sẻ đường dẫn. Duy trì lối tắt cục bộ để mở ERP và sao lưu.
+
+### Phương án ngrok được chọn
+Lối tắt Mở website khởi động ERP cục bộ và ngrok khi có tên miền miễn phí cùng token đã lưu bằng Windows DPAPI. Lối tắt Tắt website dừng cả hai. Gateway chỉ lắng nghe loopback, vô hiệu hóa ghi lại nội dung yêu cầu trong trình kiểm tra cục bộ của ngrok, chặn API tích hợp và giới hạn lượt gửi biểu mẫu đăng nhập. PostgreSQL vẫn dùng loopback. Cần kích hoạt tài khoản ngrok và nghiệm thu đường dẫn từ mạng di động trước khi bàn giao.
