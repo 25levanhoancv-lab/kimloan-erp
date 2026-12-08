@@ -1,14 +1,16 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {at,download,fmt,stockApi} from './stock-browser';
+import {at,download,fmt,money,stockApi} from './stock-browser';
+import {countColumns,countIndicators,type CountReportLine} from '../../../lib/count-report';
 
 type CountLine={sku:string;quantity:string};
 type Item={sku:string;name:string;unit:string;initial:string;received:string;available:string;actual:string;
   sold:string;manual:string;adjustment:string;buy:string|null;retail:string|null;cost:string|null;revenue:string|null;gross:string|null;
   receipts:{code:string;at:string;quantity:string;price:string|null}[]};
 type Preview={items:Item[];issues:string[];token:string};
-type History={code:string;cutoff:string|null;cutoffDate:string|null;recorded_at:string;snapshot:{title?:string;items:Item[]}};
+type History={ref:string;code:string;cutoff:string|null;cutoffDate:string|null;recorded_at:string;snapshot:{title?:string}};
+type Report={ref:string;title:string;items:CountReportLine[];summary:Record<string,string|null>;unknownValues:number};
 const columns=['STT','Mã hàng','Tên mặt hàng','Đơn vị tính','Tồn đầu kỳ','Nhập trong kỳ','Tổng có thể bán',
   'Tồn thực tế','Đã bán','Giá nhập','Giá bán','Giá vốn','Doanh thu lý thuyết','Lãi gộp lý thuyết'];
 const empty={sku:'',quantity:''};
@@ -25,20 +27,34 @@ function Results({items}:{items:Item[]}) {
   </>;
 }
 
-export function PeriodPanel({onSaved}:{onSaved:(msg:string)=>void}) {
+const periodDate=(h:History)=>h.cutoff?at(h.cutoff)
+  :h.cutoffDate?h.cutoffDate.split('-').reverse().join('/')+' · Giờ chưa xác định':'Chưa xác định';
+
+export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canExport:boolean}) {
   const [cutoff,setCutoff]=useState('');
   const [lines,setLines]=useState<CountLine[]>([empty]);
   const [preview,setPreview]=useState<Preview|null>(null);
   const [history,setHistory]=useState<History[]>([]);
+  const [selected,setSelected]=useState('');
+  const [report,setReport]=useState<Report|null>(null);
+  const [creating,setCreating]=useState(false);
   const [dateEdit,setDateEdit]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [version,setVersion]=useState(0);
+  const current=history.find(h=>h.ref===selected)??history[0];
   useEffect(()=>{
     let live=true;
     stockApi<History[]>({op:'periods'}).then(r=>{if(live)setHistory(r);}).catch(e=>{if(live)setError(e.message);});
     return ()=>{live=false;};
   },[version]);
+  const ref=current?.ref;
+  useEffect(()=>{
+    if(!ref)return;
+    let live=true;
+    stockApi<Report>({op:'period-report',ref}).then(r=>{if(live)setReport(r);}).catch(e=>{if(live)setError(e.message);});
+    return ()=>{live=false;};
+  },[ref,version]);
   function change(index:number,key:keyof CountLine,value:string) {
     setLines(current=>current.map((row,i)=>i===index?{...row,[key]:value}:row));setPreview(null);
   }
@@ -52,16 +68,45 @@ export function PeriodPanel({onSaved}:{onSaved:(msg:string)=>void}) {
       const fields={cutoff,lines:lines.filter(r=>r.sku||r.quantity)};
       if(confirm&&preview) {
         const result=await stockApi<{message:string}>({},{...fields,op:'period-close',token:preview.token});
-        onSaved(result.message);setPreview(null);setVersion(x=>x+1);setLines([empty]);setCutoff('');
+        onSaved(result.message);setPreview(null);setSelected('');setCreating(false);setVersion(x=>x+1);setLines([empty]);setCutoff('');
       } else {
         setPreview(await stockApi<Preview>({},{...fields,op:'period-preview'}));
       }
     });
   }
   return <section className="panel stock-detail">
-    <h2>Chốt bán theo kiểm kê</h2>
-    <p>Nhập số tồn thực tế. Giữ ô trống nếu chưa kiểm đếm. Kỳ chỉ chốt các mã được nhập đủ số lượng.</p>
+    <div className="stock-heading"><h2>{current?'Kết quả kiểm kê':'Kiểm kê theo kỳ'}</h2>
+      <button className="button primary" aria-expanded={creating} onClick={()=>setCreating(v=>!v)}>
+        {creating?'Đóng biểu mẫu':'+ Tạo kỳ kiểm kê'}</button></div>
     {error&&<p className="notice error" role="alert">{error}</p>}
+    {current&&<section aria-label="Kỳ đang xem">
+      <div className="stock-heading"><h3>{current.snapshot.title??current.code}</h3>
+        {canExport&&<button className="button secondary" disabled={busy}
+          onClick={()=>void action(()=>download({op:'period-export',ref:current.ref}))}>Xuất Excel kỳ này</button>}</div>
+      <p>Ngày kiểm kê {periodDate(current)} · Ghi nhận vào hệ thống {at(current.recorded_at)}</p>
+      {report?.ref===current.ref ? <>
+        <div className="stock-summary">{countIndicators.map(([key,label,currency])=>
+          <div className="panel" key={key}><span>{label}</span>
+            <strong>{currency?money(report.summary[key]):fmt(report.summary[key])}</strong></div>)}</div>
+        {report.unknownValues>0&&<p className="muted">{report.unknownValues} mã trong kỳ chưa xác định giá trị tồn.</p>}
+        <div className="table-scroll"><table><thead><tr><th>STT</th>{countColumns.map(([key,label])=><th key={key}>{label}</th>)}</tr></thead>
+          <tbody>{report.items.map((line,index)=><tr key={line.sku}><td>{index+1}</td>{countColumns.map(([key],column)=>
+            <td key={key}>{column<2?line[key]:column>=8?money(line[key]):fmt(line[key])}</td>)}</tr>)}</tbody>
+        </table></div>
+      </>:<p role="status">Đang tải chi tiết kỳ…</p>}
+      {!current.cutoff&&<details><summary>Bổ sung giờ kiểm kê</summary><form onSubmit={e=>{e.preventDefault();void action(async()=>{
+        const r=await stockApi<{message:string}>({},{op:'period-date',code:current.code,cutoff:dateEdit});onSaved(r.message);setVersion(v=>v+1);
+      });}}><label>Ngày giờ kiểm kê thực tế<input required type="datetime-local" value={dateEdit} onChange={e=>setDateEdit(e.target.value)}/></label>
+        <button className="button secondary" disabled={busy}>Lưu ngày giờ</button></form></details>}
+    </section>}
+    <h3>Lịch sử các kỳ đã chốt</h3>
+    {history.length ? <ul>{history.map(h=><li key={h.ref}><button className="button secondary"
+      aria-pressed={h.ref===current?.ref} onClick={()=>{setSelected(h.ref);setDateEdit('');setError('');}}>
+      {h.snapshot.title??h.code} · {periodDate(h)}{h.ref===history[0].ref?' · Gần nhất':''}</button></li>)}</ul>
+      : !error&&<p>Chưa có kỳ đã chốt.</p>}
+    {creating&&<section aria-label="Tạo kỳ kiểm kê">
+    <h3>Tạo kỳ kiểm kê</h3>
+    <p>Nhập số tồn thực tế. Giữ ô trống nếu chưa kiểm đếm. Kỳ chỉ chốt các mã được nhập đủ số lượng.</p>
     <label>Ngày giờ kiểm kê<input type="datetime-local" value={cutoff} onChange={e=>{setCutoff(e.target.value);setPreview(null);}}/></label>
     <div className="actions">
       <button className="button secondary" onClick={()=>void action(()=>download({op:'period-template'}))}>Tải mẫu Excel kiểm kê kỳ</button>
@@ -84,15 +129,6 @@ export function PeriodPanel({onSaved}:{onSaved:(msg:string)=>void}) {
       <Results items={preview.items}/>
       <button className="button primary" disabled={busy||preview.issues.length>0} onClick={()=>inspect(true)}>Xác nhận chốt kỳ</button>
     </section>}
-    <h3>Lịch sử các kỳ đã chốt</h3>
-    {history.map(h=><details key={h.code}><summary>{h.snapshot.title??h.code} · {h.cutoff?at(h.cutoff)
-      :h.cutoffDate?h.cutoffDate.split('-').reverse().join('/')+' · Giờ chưa xác định':'Chưa xác định'}</summary>
-      <p>Ghi nhận vào hệ thống: {at(h.recorded_at)}</p>
-      {!h.cutoff&&<form onSubmit={e=>{e.preventDefault();void action(async()=>{
-        const r=await stockApi<{message:string}>({},{op:'period-date',code:h.code,cutoff:dateEdit});onSaved(r.message);setVersion(v=>v+1);
-      });}}><label>Ngày giờ kiểm kê thực tế<input required type="datetime-local" value={dateEdit} onChange={e=>setDateEdit(e.target.value)}/></label>
-        <button className="button secondary" disabled={busy}>Bổ sung ngày giờ</button></form>}
-      <Results items={h.snapshot.items}/>
-    </details>)}
+    </section>}
   </section>;
 }

@@ -47,7 +47,9 @@
     ".next-valuation/types/**/*.ts",
     ".next-valuation/dev/types/**/*.ts",
     ".next-sales/types/**/*.ts",
-    ".next-sales/dev/types/**/*.ts"
+    ".next-sales/dev/types/**/*.ts",
+    ".next-count-report/types/**/*.ts",
+    ".next-count-report/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

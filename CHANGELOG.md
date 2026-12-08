@@ -129,3 +129,9 @@
 - Tổng kho hiển thị phần đã xác định và liệt kê các mã còn thiếu số tồn. Tổng quan, kho và báo cáo Excel sử dụng cùng tóm tắt.
 - Tab Hàng đã bán đọc kỳ kiểm kê đã chốt và chứng từ thủ công còn ngoài số liệu đã đối soát. Phần bán đã gộp vào kỳ chỉ hiển thị một lần. Báo cáo không tạo thêm biến động kho và tách riêng doanh thu lý thuyết.
 - Kiểm thử đối chiếu cơ sở dữ liệu kinh doanh và thử trên dữ liệu QA với hai lần nhập, bán thủ công, chốt bổ sung, lọc kỳ và thay đổi số mã đã xác định tồn.
+
+### Giao diện kết quả kiểm kê theo kỳ
+
+- Đưa kỳ gần nhất và các chỉ số lên đầu tab Kiểm kê. Bổ sung lựa chọn lịch sử, bảng chi tiết theo thứ tự số tự nhiên và xuất Excel riêng từng kỳ.
+- Dùng lại dữ liệu kỳ đã chốt. Hiển thị riêng điều chỉnh tăng và giảm, giá trị tồn có căn cứ và ngày giờ theo dữ liệu xác nhận.
+- Chuyển biểu mẫu nhập tồn sang nút Tạo kỳ. Dữ liệu đã chốt tiếp tục được bảo toàn.

@@ -48,3 +48,5 @@ Mở **Hàng tồn & đã bán → Kiểm kê → Chốt bán theo kiểm kê**.
 Mã có số tồn chưa biết cần để ngoài lần chốt. Nếu một dòng đã có mã nhưng để trống số đếm, hãy kiểm đếm trước hoặc bỏ dòng khỏi bản nháp. Danh sách kỳ đã chốt nằm bên dưới bảng, và có ô bổ sung ngày giờ cho kỳ lịch sử đang thiếu mốc. Số liệu tài chính của các kỳ đã chốt xem riêng trong **Tính lợi nhuận**.
 
 Giá trị tồn xem trong cột **Giá trị tồn**, phần chi tiết sản phẩm hoặc ô tổng trên **Tổng quan**. Tổng đã xác định chỉ cộng các mã đủ căn cứ. Lịch sử kiểm kê có thể hiển thị ngày đã xác nhận cùng trạng thái giờ chưa xác định.
+
+Tab **Kiểm kê** mở sẵn kỳ đã chốt gần nhất. Chọn kỳ trong lịch sử để xem lại số liệu và chọn **Xuất Excel kỳ này** để tải đúng kỳ đang xem. Mở **+ Tạo kỳ kiểm kê** để nhập tồn và xem trước kỳ mới.

@@ -106,7 +106,7 @@ export function Warehouse() {
     {feedback && <p className="notice" role="status">{feedback}</p>}
     {issue && <p className="notice error stock-issue" role="alert">{issue}</p>}
     {excel && access && <ExcelPanel access={access} onSaved={saved}/>}
-    {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved}/>}
+    {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved} canExport={can('excelOut')}/>}
     {view==='sales'&&mayRead&&<SalesPanel revision={revision} canExport={can('excelOut')} onManual={id=>void show(id)}/>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
     {overview && <div className="stock-summary">
@@ -128,7 +128,7 @@ export function Warehouse() {
           <button type="button" className="button secondary" onClick={() => void stockApi<{ items: OpeningEvent[] }>({ op: 'openingHistory' }).then(data => setOpeningHistory(data.items)).catch(error => setIssue(error.message))}>Lịch sử tồn đầu</button>
           <button type="button" className="button primary" onClick={() => { setDetail(null); setEntry('opening'); }}><Plus size={17}/>Thiết lập tồn đầu kỳ</button>
         </>}
-        {mayCreate && <button type="button" className="button primary" onClick={() => { setDetail(null); setEntry('new'); }}><Plus size={17}/>{view === 'receipts' ? 'Tạo đợt nhập' : view === 'sales' ? 'Ghi nhận hàng bán' : 'Tạo đợt kiểm kê'}</button>}
+        {mayCreate && <button type="button" className={view==='counts'?'button secondary':'button primary'} onClick={() => { setDetail(null); setEntry('new'); }}><Plus size={17}/>{view === 'receipts' ? 'Tạo đợt nhập' : view === 'sales' ? 'Ghi nhận hàng bán' : 'Lập phiếu kiểm kê điều chỉnh'}</button>}
       </div>
     </div>}
     {entry && <EntryForm key={entry + (entry === 'edit' ? detail?.document.id ?? '' : view)} kind={entry === 'edit' ? detail!.document.kind : kind}

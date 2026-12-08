@@ -5,7 +5,8 @@ import { need, readAccess, transaction, type Access } from '../../../server/stoc
 import { filters, documentDetail, inventory, inventoryDetail, listDocuments, openingHistory, requireView, settings, views, type View } from '../../../server/stock-read';
 import { approve, cancelReceipt, grant, planEntry, postEntry, propose, setOpening } from '../../../server/stock-write';
 import { category, parseExcel, periodTemplate, processExcel, readPeriodExcel, template, xlsx } from '../../../server/stock-xlsx';
-import { closePeriod, periods } from '../../../server/stock-period';
+import { closePeriod, countReport, periods } from '../../../server/stock-period';
+import { countColumns, countIndicators } from '../../../lib/count-report';
 import { dateUntimed } from '../../../server/stock-period-unknown';
 import { skuOrder } from '../../../server/sku-order';
 import { stockTotal } from '../../../lib/stock-total';
@@ -99,7 +100,21 @@ export async function GET(request: Request) {
       switch (query.get('op')) {
         case 'access':
           return json({ owner: actor.role === 'owner', allowed: Object.keys(permissions).filter(key => access(key as Permission)) });
-        case 'periods': return json(await periods(client,actor));
+        case 'periods': return json((await periods(client,actor)).map(({snapshot,...row})=>({...row,snapshot:{title:snapshot.title}})));
+        case 'period-report':
+          return json(await countReport(client,actor,text(query.get('ref'),'Mã kỳ',60,true)));
+        case 'period-export': {
+          need(access,'excelOut');
+          const result=await countReport(client,actor,text(query.get('ref'),'Mã kỳ',60,true));
+          const numeric=(value:string|null)=>value===null?'Chưa xác định':/^-?\d{1,15}$/.test(value)?Number(value):value;
+          const rows:(string|number|null)[][]=result.items.map((line,index)=>[index+1,...countColumns.map(([key])=>
+            key==='sku'||key==='name'?line[key]:numeric(line[key]))]);
+          rows.push([],['Kỳ kiểm kê',result.title],
+            ['Ngày kiểm kê',result.cutoffDate?.split('-').reverse().join('/')??localDate(result.cutoff)??'Chưa xác định']);
+          if(!result.cutoff) rows.push(['Giờ kiểm kê','Chưa xác định']);
+          for(const [key,label] of countIndicators) rows.push([label,numeric(result.summary[key])]);
+          return xlsx(['STT',...countColumns.map(([,label])=>label)],rows,'KIMLOAN-kiem-ke-'+result.ref);
+        }
         case 'sales-report': return json(await salesReport(client,access,query));
         case 'period-template':
           check(actor.role==='owner','Chỉ chủ dự án được lập kỳ kiểm kê.',403);

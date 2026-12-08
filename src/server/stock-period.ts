@@ -4,8 +4,9 @@ import type { Account } from './auth';
 import { check, integer, moment, record, text } from './stock-input';
 import { assertStock, audit, checksum, localStockDay, movements, opening, stockSummary, untimedPeriod, type Movement } from './stock-ledger';
 import { skuOrder } from './sku-order';
+import { summarizeCount, type CountReportLine } from '../lib/count-report';
 
-export async function periods(client: PoolClient, actor: Account) {
+export async function periods(client: PoolClient, actor: Account, ref?:string) {
   check(actor.role==='owner','Chỉ chủ dự án được xem và chốt kỳ kiểm kê.',403);
   const {rows}=await client.query(`SELECT a.after_data AS snapshot,a.entity_id AS ref,a.happened_at AS recorded_at,
     coalesce(d.code,a.entity_id) AS code,coalesce(d.starts_at,stamp.cutoff::timestamptz) AS cutoff,day."cutoffDate" FROM stock_audit a
@@ -14,9 +15,38 @@ export async function periods(client: PoolClient, actor: Account) {
       AND x.operation='date' AND x.entity_id=a.entity_id ORDER BY x.id DESC LIMIT 1) stamp ON true
     LEFT JOIN LATERAL (SELECT x.after_data->>'date' AS "cutoffDate" FROM stock_audit x WHERE x.entity='period'
       AND x.operation='date-day' AND x.entity_id=a.entity_id ORDER BY x.id DESC LIMIT 1) day ON true
-    WHERE a.entity='period' AND a.operation IN ('close','close-unknown')
-    ORDER BY a.id DESC LIMIT 100`);
+    WHERE a.entity='period' AND a.operation IN ('close','close-unknown') AND ($1::text IS NULL OR a.entity_id=$1)
+    ORDER BY coalesce(d.starts_at,stamp.cutoff::timestamptz,
+      day."cutoffDate"::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') DESC NULLS LAST,a.id DESC`,[ref??null]);
   return rows;
+}
+
+export async function countReport(client:PoolClient,actor:Account,ref:string) {
+  const [row]=await periods(client,actor,ref);
+  check(row,'Không tìm thấy kỳ kiểm kê.',404);
+  type SnapshotLine=Omit<CountReportLine,'increase'|'decrease'|'inventoryValue'> & {
+    id:string;start?:string;adjustment:string;increase?:string;decrease?:string;inventoryValue?:string|null;
+  };
+  const source=row.snapshot.items as SnapshotLine[];
+  const dated=source.filter(line=>line.increase===undefined&&line.start&&row.cutoff);
+  const historical=dated.length?(await client.query<{id:string;increase:string;decrease:string}>(`
+    SELECT ids.id::text,
+      coalesce(sum(a.quantity) FILTER(WHERE a.quantity>0),0)::text AS increase,
+      coalesce(-sum(a.quantity) FILTER(WHERE a.quantity<0),0)::text AS decrease
+    FROM unnest($1::bigint[],$2::timestamptz[]) ids(id,starts)
+    LEFT JOIN stock_adjustments a ON a.product_id=ids.id AND a.approved_at IS NOT NULL
+      AND EXISTS(SELECT 1 FROM stock_documents d WHERE d.id=a.count_id AND d.starts_at>ids.starts AND d.starts_at<=$3)
+    GROUP BY ids.id`,[dated.map(line=>line.id),dated.map(line=>line.start),row.cutoff])).rows:[];
+  const items:CountReportLine[]=source.map(line=>{
+    const adjustment=historical.find(item=>item.id===line.id);
+    const consistent=adjustment&&BigInt(adjustment.increase)-BigInt(adjustment.decrease)===BigInt(line.adjustment);
+    const legacyZero=!line.start&&line.adjustment==='0'?'0':null;
+    return {...line,increase:line.increase??(consistent?adjustment.increase:legacyZero),
+      decrease:line.decrease??(consistent?adjustment.decrease:legacyZero),
+      inventoryValue:line.inventoryValue!==undefined?line.inventoryValue:line.buy===null?null:String(BigInt(line.actual)*BigInt(line.buy))};
+  }).sort((a,b)=>a.sku.localeCompare(b.sku,'vi',{numeric:true}));
+  return {ref,title:row.snapshot.title??row.code,cutoff:row.cutoff,cutoffDate:row.cutoffDate,items,
+    summary:summarizeCount(items),unknownValues:items.filter(line=>line.inventoryValue===null).length};
 }
 
 export async function closePeriod(client: PoolClient, actor: Account, data: Record<string,unknown>, confirm: boolean) {
@@ -65,6 +95,7 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
     const received=sum('receipt');
     const manual=sum('sale_day')+sum('sale_period');
     const adj=sum('adjust');
+    const increases=period.filter(m=>m.kind==='adjust'&&BigInt(m.quantity)>0n).reduce((a,m)=>a+BigInt(m.quantity),0n);
     const initial=BigInt(prior?.quantity??first?.actual??base.quantity);
     const available=initial+received+adj;
     const actual=BigInt(entries.get(p.sku)!);
@@ -97,6 +128,8 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
     }
     items.push({...p,start,manualSaleIds:saleIds,initial:String(initial),received:String(received),adjustment:String(adj),available:String(available),
       actual:String(actual),sold:String(sold),manual:String(manual),additional:String(additional),buy,cost,revenue,gross,receipts,
+      increase:String(increases),decrease:String(increases-adj),
+      inventoryValue:historical.length===1&&historical[0].price!==null?String(actual*BigInt(historical[0].price)):null,
       ledgerHash:checksum(ledger)});
   }
   const token=checksum({cutoff,items,issues});

@@ -11,6 +11,7 @@ node_modules/
 .next-period/
 .next-valuation/
 .next-sales/
+.next-count-report/
 *.tsbuildinfo
 dist/
 coverage/
