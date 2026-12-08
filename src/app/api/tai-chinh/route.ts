@@ -1,5 +1,5 @@
 import { currentUser } from '../../../server/auth';
-import { changeFinance, expenseBreakdown, expenseOverview, financeHistory, financeList, voidExpense } from '../../../server/finance';
+import { changeFinance, expenseBreakdown, expenseOverview, financeHistory, financeList, revenueTotal, voidExpense } from '../../../server/finance';
 import { check, record, StockError } from '../../../server/stock-input';
 import { xlsx } from '../../../server/stock-xlsx';
 import { need, readAccess, transaction } from '../../../server/stock-ledger';
@@ -25,11 +25,12 @@ export async function GET(request: Request) {
       return xlsx(['Chỉ tiêu','Số tiền (VNĐ)'],[['Phạm vi',r.scopeLabel],['Doanh thu lý thuyết',r.sale],['Giá vốn hàng đã bán',r.cost],
         ['Lợi nhuận gộp lý thuyết',r.gross],['Doanh thu thực tế',r.revenue],['Khuyến mãi và mất hàng',r.gap],['Lợi nhuận gộp thực tế',r.actual],
         ['Chi phí đầu tư ban đầu',r.investment],['Chi phí hoạt động',r.operating],['Tổng chi phí',r.expenses],['Lợi nhuận ròng',r.net],
-        ['Chi phí chưa xác định ngày',r.undated]],'KIMLOAN-loi-nhuan');
+        ['Chi phí chưa xác định ngày',r.undated],['Chi phí đã ghi dùng để tính số còn lại',r.comparisonExpenses],
+        ['Lợi nhuận còn lại sau chi phí đã ghi',r.remaining]],'KIMLOAN-loi-nhuan');
     }
     need(access,revenue?'revenueRead':'expenseRead');
     if(!revenue&&query.get('op')==='expense-overview')return Response.json(await expenseOverview());
-    if(revenue&&query.get('op')==='revenue-dashboard') return Response.json(await transaction(revenueDashboard));
+    if(revenue&&query.get('op')==='revenue-dashboard') return Response.json(await transaction(client=>revenueDashboard(client,query)));
     const id = query.get('lich-su');
     if (id) {
       check(/^[1-9]\d{0,17}$/.test(id),'Mã bản ghi không hợp lệ.');
@@ -42,8 +43,8 @@ export async function GET(request: Request) {
     if (!exportAll) return Response.json(rows,{headers:{'Cache-Control':'no-store'}});
     const vnDate = (value:string|null) => value?.split('-').reverse().join('/')??'Chưa xác định';
     return revenue
-      ? xlsx(['Ngày','Tiền mặt (VNĐ)','Chuyển khoản (VNĐ)','Chưa phân loại (VNĐ)','Tổng (VNĐ)','Ghi chú'],
-        rows.map(row=>[vnDate(row.entry_date),row.cash,row.transfer,row.amount,row.amount??String(BigInt(row.cash!)+BigInt(row.transfer!)),row.note]), 'KIMLOAN-doanh-thu')
+      ? xlsx(['Ngày','Doanh thu thực tế (VNĐ)','Ghi chú','Người cập nhật'],
+        rows.map(row=>[vnDate(row.entry_date),revenueTotal(row),row.note,row.updated_by]), 'KIMLOAN-doanh-thu')
       : xlsx(['Ngày','Loại','Hạng mục','Nội dung','Người chi','Số tiền (VNĐ)','Ghi chú'],
         rows.map(row=>[vnDate(row.entry_date),row.kind==='investment'?'Đầu tư ban đầu':'Hoạt động',row.category,row.description,row.payer,row.amount,row.note]), 'KIMLOAN-chi-phi');
   } catch(error) { return failure(error); }

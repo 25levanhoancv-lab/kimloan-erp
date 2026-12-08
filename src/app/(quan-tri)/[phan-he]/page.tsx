@@ -5,6 +5,7 @@ import { requireUser } from '../../../server/auth';
 import { readAccess, transaction } from '../../../server/stock-ledger';
 import { StockSettings } from '../stock-settings';
 import { FinancePanel } from '../finance-panel';
+import { RevenueOverview } from '../revenue-overview';
 import { PasswordPanel } from '../password-panel';
 
 const sections: Record<string, string> = {
@@ -34,7 +35,8 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
     const access=await transaction(client=>readAccess(client,account));
     if (!access(revenue?'revenueRead':'expenseRead')) forbidden();
     return <><div className="page-title"><h1>{sections[section]}</h1></div>
-      <FinancePanel revenue={revenue} canWrite={access(revenue?'revenueWrite':'expenseWrite')} canExport={access('excelOut')} owner={account.role==='owner'}/>
+      {revenue?<RevenueOverview canWrite={access('revenueWrite')} canExport={access('excelOut')}/>:
+        <FinancePanel canWrite={access('expenseWrite')} canExport={access('excelOut')} owner={account.role==='owner'}/>}
     </>;
   }
   if (!Object.hasOwn(sections, section)) notFound();

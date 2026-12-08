@@ -151,3 +151,59 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 }
 
 .daily-meter { display: block; width: 100%; min-width: 4rem; margin-top: .25rem; }
+
+/* Báo cáo tài chính */
+.finance-report { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; min-width:0; }
+.finance-report > *, .finance-report .panel, .finance-report .table-scroll { min-width:0; }
+.finance-hero { display:grid; gap:.65rem; border-radius:20px; padding:clamp(1.2rem,4vw,2.6rem);
+  background:linear-gradient(125deg,#0d3928,#146143); color:#fff; }
+.finance-hero h2,.finance-hero p { margin:0; color:inherit; }
+.finance-hero p { color:#d4ebdd; }
+.finance-hero > strong { display:block; text-align:right; font-variant-numeric:tabular-nums;
+  font-size:clamp(1.35rem,5vw,3.2rem); line-height:1.1; white-space:nowrap; }
+.finance-hero > strong + p { text-align:right; }
+.finance-hero .button { background:#fff; color:#12593b; }
+.finance-kpis,.finance-charts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.finance-kpi { display:grid; gap:.45rem; min-width:0; }
+.finance-kpi h2 { font-size:.95rem; margin:0; }
+.finance-kpi strong { font-size:clamp(1rem,2vw,1.55rem); text-align:right; color:#12593b; }
+.finance-kpi small { text-align:right; }
+.finance-kpi strong,.finance-table td:last-child,.revenue-table td:nth-child(3),.finance-legend strong,.revenue-bars strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.finance-loss,.finance-kpi strong.finance-loss,.finance-table .deduction td { color:#9c273d; }
+.finance-filters { display:flex; flex-wrap:wrap; gap:.8rem; align-items:end; }
+.finance-filters form { margin:0; }
+.finance-charts > section { min-width:0; }
+.finance-charts svg { display:block; width:100%; margin-block:.8rem; }
+.finance-legend { display:grid; gap:.45rem; padding-inline-start:1rem; font-size:.85rem; }
+.finance-legend li strong { display:block; text-align:right; }
+.finance-allocation,.finance-rate-track { display:flex; overflow:hidden; border-radius:8px; background:#e8f0ec; }
+.finance-allocation { min-height:22px; margin-block:1rem; }
+.finance-allocation span { flex-basis:0; }
+.finance-rate-track { height:9px; min-width:1rem; }
+.finance-rate-track span { background:#12593b; display:block; }
+.finance-rate { margin-block:1rem; }
+.finance-rate > span,.finance-trend-labels { display:flex; justify-content:space-between; gap:.5rem; }
+.finance-table th { text-align:left; white-space:normal; }
+.finance-table td:last-child,.finance-table thead th:last-child,.revenue-table :is(th,td):nth-child(3) { text-align:right; }
+.finance-table .total { background:#edf6f0; font-weight:700; }
+.finance-table td { min-width:8.5rem; }
+.revenue-charts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.revenue-bars { overflow:auto; display:flex; gap:.8rem; }
+.revenue-bars > div { display:grid; flex:0 0 auto; min-width:5rem; gap:.4rem; text-align:center; font-size:.8rem; }
+.revenue-column { display:flex; height:8rem; justify-content:center; align-items:end; border-bottom:1px solid #a5b7ae; }
+.revenue-column span { display:block; width:2.25rem; background:#12593b; border-radius:5px 5px 0 0; }
+.revenue-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.revenue-stats dd { margin:.25rem 0 0; font-weight:700; }
+.revenue-table tfoot { background:#edf6f0; font-weight:700; }
+.revenue-conflict { border-inline-start:3px solid #a52f42; padding-inline-start:1rem; }
+.revenue-conflict dl > div { display:flex; justify-content:space-between; gap:.5rem; }
+.revenue-conflict dd { margin:0; white-space:nowrap; font-weight:700; }
+@media(max-width:860px) {
+  .finance-kpis,.finance-charts,.revenue-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:580px) {
+  .finance-charts,.revenue-stats,.revenue-kpis { grid-template-columns:minmax(0,1fr); }
+  .finance-filters,.finance-filters form { display:grid; width:100%; }
+  .finance-filters :is(input,select) { width:100%; min-width:0; }
+  .finance-kpi { padding:.8rem; }
+}

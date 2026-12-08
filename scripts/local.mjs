@@ -11,6 +11,7 @@ import { applyAccounts } from './migration-accounts.mjs';
 import { applyPeriodRevenue } from './migration-period-revenue.mjs';
 import { applyDailyRevenue } from './migration-daily-revenue.mjs';
 import { applyUndatedExpenses } from './migration-undated-expenses.mjs';
+import { applyRevenueTotalOnly } from './migration-revenue-total-only.mjs';
 
 const port = Number(process.env.KIMLOAN_DB_PORT ?? '55435');
 const directory = resolve('private-data/postgresql');
@@ -148,6 +149,7 @@ async function setup() {
     await applyPeriodRevenue(db);
     await applyDailyRevenue(db);
     await applyUndatedExpenses(db);
+    await applyRevenueTotalOnly(db);
     await db.query('COMMIT');
     console.log('PostgreSQL cục bộ sẵn sàng tại 127.0.0.1:' + port);
   } catch (error) {

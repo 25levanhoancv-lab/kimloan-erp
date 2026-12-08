@@ -81,6 +81,7 @@ export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canE
     {error&&<p className="notice error" role="alert">{error}</p>}
     {current&&<section aria-label="Kỳ đang xem">
       <div className="stock-heading"><h3>{current.snapshot.title??current.code}</h3>
+        <a className="button secondary" href={'/loi-nhuan?ky='+encodeURIComponent(current.code)}>Tính lợi nhuận kỳ này</a>
         {canExport&&<button className="button secondary" disabled={busy}
           onClick={()=>void action(()=>download({op:'period-export',ref:current.ref}))}>Xuất Excel kỳ này</button>}</div>
       <p>Ngày kiểm kê {periodDate(current)} · Ghi nhận vào hệ thống {at(current.recorded_at)}</p>

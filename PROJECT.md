@@ -91,3 +91,7 @@ Kiểm kê định kỳ là luồng chính cho số hàng bán. Số bán suy ra
 ## Báo cáo và giao diện vận hành
 
 Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. Doanh thu có thể lưu tổng ngày khi chưa biết phương thức thanh toán. Doanh thu theo kỳ và theo ngày có đối soát, chủ dự án xác nhận nguồn nếu chênh lệch. Chi phí đầu tư có thể lưu ngày chưa xác định và chỉ tính vào lũy kế toàn bộ. Website dùng giao diện sáng và logo gốc do Kiệt cung cấp. Địa chỉ vận hành tiếp tục là localhost cổng 3110.
+
+## Báo cáo tài chính
+- Doanh thu hằng ngày ghi tổng thực thu và lưu lịch sử cập nhật. Chi tiết phương thức thanh toán cũ tiếp tục được lưu.
+- Tính lợi nhuận và Tổng quan dùng chung phạm vi và công thức. Chênh lệch giữa doanh thu ngày và kỳ đã chốt được trình bày tại mục đối soát.

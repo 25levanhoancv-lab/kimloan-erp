@@ -4,3 +4,11 @@ export function profitFormula(input:{sale:string|null;cost:string|null;revenue:s
   const actual=minus(input.revenue,input.cost);
   return {...input,gross,actual,gap:minus(input.sale,input.revenue),net:minus(actual,input.expenses)};
 }
+
+export function percent(value:string|null,base:string|null) {
+  if(value===null||base===null||BigInt(base)===0n)return null;
+  const a=BigInt(value),b=BigInt(base);
+  const abs=(n:bigint)=>n<0n?-n:n;
+  const rounded=(abs(a)*20000n+abs(b))/(2n*abs(b));
+  return ((a<0n)!==(b<0n)?-1:1)*Number(rounded)/100;
+}

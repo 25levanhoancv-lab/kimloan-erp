@@ -39,7 +39,7 @@ try {
   const post=(data,origin=url)=>owner.request.post(endpoint,{headers:{Origin:origin},data});
   assert.equal((await post({kind:'revenue',date,cash:'150000',transfer:'230000'},'http://example.invalid')).status(),403);
   assert.equal((await post({kind:'revenue',date,cash:'150000'})).status(),400);
-  const revenues=await Promise.all([post({kind:'revenue',date,cash:'150000',transfer:'230000'}),post({kind:'revenue',date,cash:'150000',transfer:'230000'})]);
+  const revenues=await Promise.all([post({kind:'revenue',date,amount:'380000'}),post({kind:'revenue',date,amount:'380000'})]);
   assert.deepEqual(revenues.map(r=>r.status()).sort(),[200,409]);
   await owner.goto(url+'/chi-phi');
   await owner.getByRole('button',{name:'+ Thêm khoản chi',exact:true}).click();
@@ -79,12 +79,12 @@ try {
     await db.query('INSERT INTO stock_document_lines(document_id,version,product_id,quantity,unit_price) VALUES($1,1,$2,$3,$4)',[doc.id,product.id,quantity,price]);
   }
   await owner.goto(url+'/loi-nhuan?tu='+date+'&den='+date);
-  const metrics=await owner.locator('dl').innerText();
+  const metrics=await owner.getByRole('table').first().innerText();
   for(const value of ['400.000','240.000','160.000','380.000','140.000','20.000','110.000']) assert.ok(metrics.includes(value),value);
   const extra=(await db.query("INSERT INTO stock_documents(kind,code,starts_at,actor_id) VALUES('receipt',$1,$2,$3) RETURNING id",[token+'-receipt-price-change',date+' 08:30:00+07',user.id])).rows[0];
   await db.query('INSERT INTO stock_document_lines(document_id,version,product_id,quantity,unit_price) VALUES($1,1,$2,5,65000)',[extra.id,product.id]);
   await owner.reload();
-  const costRow=owner.locator('dl > div').filter({has:owner.getByText('Giá vốn hàng đã bán',{exact:true})});
+  const costRow=owner.getByRole('row').filter({has:owner.getByRole('rowheader',{name:'Giá vốn hàng đã bán',exact:true})});
   assert.ok((await costRow.innerText()).includes('Chưa xác định'));
   await owner.goto(url+'/cai-dat/nhat-ky');
   await owner.getByRole('heading',{name:'Nhật ký hoạt động'}).waitFor();

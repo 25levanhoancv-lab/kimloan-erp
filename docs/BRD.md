@@ -17,7 +17,7 @@ Mã duy nhất, mặt hàng, giá nhập, giá bán, tồn hiện tại, số l�
 Chỉ sử dụng phương pháp riêng của Kiệt, xem FORMULAS.md. Chỉ số thực tế trừ toàn bộ tiền hàng nhập đến kỳ kiểm kê, không thay bằng giá vốn hàng bán. Chênh lệch mang tên Khuyến mãi và mất hàng theo yêu cầu, nhưng không phải số thất thoát đã xác minh; có thể bao gồm giá trị tồn chưa bán. Tỷ suất chênh lệch chưa được chốt, không tự chọn mẫu số.
 
 ## 6. Doanh thu ngày
-Nhập ngày, tiền mặt, chuyển khoản, ghi chú tùy chọn. Tổng ngày = tiền mặt + chuyển khoản. Lọc ngày, tuần, tháng, khoảng ngày; tổng lũy kế đến ngày kiểm kê. Đề xuất một bản ghi tổng hợp mỗi ngày, sửa có lịch sử; không cộng trùng doanh thu lý thuyết. Phân biệt ngày chưa nhập với ngày doanh thu bằng 0.
+Nhập ngày, tổng doanh thu thực tế và ghi chú tùy chọn. Một bản ghi mỗi ngày, cập nhật có xác nhận và lịch sử. Giữ thông tin thanh toán lịch sử trong cơ sở dữ liệu. Doanh thu theo ngày và doanh thu đã xác nhận theo kỳ được đối soát riêng. Ngày chưa cập nhật khác ngày ghi doanh thu bằng 0.
 
 ## 7. Kiểm soát và báo cáo (đề xuất triển khai)
 Dashboard lấy dữ liệu từ các phân hệ, không nhập lại tổng. Nhập/xuất Excel, xem trước và đối soát trước khi nhập, phát hiện trùng, báo lỗi từng dòng. Không tự xóa dữ liệu. Lưu người thao tác, thời điểm, giá trị trước/sau. Đăng nhập, phân quyền phía máy chủ, sao lưu và thử khôi phục. Quyền cụ thể của quản lý chưa được duyệt; mặc định không cấp quyền quản trị hoặc xem tài chính nhạy cảm khi chưa xác nhận.

@@ -141,3 +141,7 @@
 - Hỗ trợ tổng doanh thu ngày chưa phân loại thanh toán. Đối soát doanh thu ngày với tổng kỳ và ghi lịch sử chọn nguồn. Cập nhật công thức lợi nhuận theo chỉ thị của Kiệt.
 - Hỗ trợ chi phí chưa xác định ngày, tham chiếu duy nhất, lọc và xuất Excel. Cập nhật số liệu đã duyệt trong giao dịch, kiểm tra chạy lại và giữ kho nguyên vẹn.
 - Cập nhật giao diện sáng, menu, Tổng quan và logo từ nguồn đã xác nhận. Địa chỉ cục bộ được giữ theo quyết định của chủ dự án.
+
+## 2026-12-08
+- Nâng cấp bảng điều khiển Doanh thu hằng ngày và Tính lợi nhuận. Bổ sung biểu đồ, tỷ suất theo mẫu số đã duyệt và phân biệt lợi nhuận ròng với số còn lại sau chi phí đã ghi.
+- Lưu lựa chọn tổng kỳ do chủ dự án xác nhận và bảo toàn các giao dịch doanh thu theo ngày.

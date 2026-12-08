@@ -12,3 +12,7 @@ daily_revenues: id, business_date unique, cash, transfer, note, status (mô hìn
 users / roles: id, role; không lưu mật khẩu dạng rõ.
 audit_logs: actor, timestamp, entity, entity_id, before, after, reason.
 Dùng khóa ngoại, ràng buộc dữ liệu, giao dịch nguyên tử và mã chống nhập trùng. Không lưu tổng dẫn xuất làm nguồn dữ liệu chính. Múi giờ nghiệp vụ Asia/Ho_Chi_Minh. Không đưa dữ liệu thật hoặc bí mật vào Git. Codex phải đề xuất schema cụ thể và phương án migration trước khi áp dụng.
+
+## Doanh thu tổng ngày và báo cáo lợi nhuận
+Migration 009 cho phép lưu tổng thu mới đồng thời bảo toàn chi tiết phương thức thanh toán lịch sử. Tổng tiền lịch sử được đọc từ tổng đã ghi hoặc từ hai cột cũ nếu bản ghi chưa có tổng. Cập nhật kiểm tra phiên bản và ghi nhật ký trước/sau trong cùng giao dịch.
+Tính lợi nhuận và Tổng quan dùng chung dịch vụ báo cáo. Số còn lại sau chi phí đã ghi trình bày riêng khi chưa đủ chi phí để tính lợi nhuận ròng. Tổng kỳ đã xác nhận có nhật ký lựa chọn nguồn.

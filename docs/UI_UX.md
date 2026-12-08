@@ -5,5 +5,6 @@ Hàng hóa: tab đợt nhập, nhập lượng bán, tồn, kiểm kê, lịch s
 Chi phí: biểu mẫu ngắn, hạng mục có thể thêm mới, bảng tổng theo người chi và loại.
 Sản phẩm: bảng mã, mặt hàng, giá, tồn, bán, lãi và tỷ suất.
 Lợi nhuận: hiển thị từng thành phần bằng tiền, công thức và mốc kiểm kê; tỷ suất chưa duyệt hiển thị chưa xác định; chú thích chênh lệch không đồng nghĩa thất thoát xác minh.
-Doanh thu: ngày, tiền mặt, chuyển khoản, tổng tự động, biểu đồ và bộ lọc.
+Doanh thu: thẻ lũy kế nổi bật, chỉ số hôm nay và tháng, thống kê theo bộ lọc, biểu đồ, lịch sử và vùng đối soát riêng. Biểu mẫu gồm ngày, tổng thực thu và ghi chú.
+Lợi nhuận: thẻ số còn lại sau chi phí đã ghi, các thẻ chỉ số, biểu đồ thác nước và cơ cấu, bảng chi tiết và bảng mẫu số tỷ suất.
 Giao diện responsive, tiếng Việt, VNĐ, ngày dd/mm/yyyy. Trạng thái trống khác số 0; xác nhận trước thao tác ảnh hưởng dữ liệu. Không dùng biểu đồ giả như dữ liệu thật. Thiết kế màu sắc do Codex đề xuất để Kiệt duyệt.

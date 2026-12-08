@@ -11,17 +11,18 @@ import { profitReport } from '../../server/profit-report';
 import { periods } from '../../server/stock-period';
 import { listDocuments } from '../../server/stock-read';
 
-export default async function Dashboard({searchParams}:{searchParams:Promise<{tu?:string;den?:string;ky?:string}>}) {
+export default async function Dashboard({searchParams}:{searchParams:Promise<{tu?:string;den?:string;ky?:string;phamvi?:string}>}) {
   const account = await requireUser();
   const result = account.role === 'owner' ? await listProducts('', 1) : null;
   const metrics = account.role === 'owner' ? await dashboardMetrics() : null;
   const stock = metrics ? await transaction(client=>inventory(client,()=>true,'',1)) : null;
-  const {tu,den,ky}=await searchParams;
+  const {tu,den,ky,phamvi}=await searchParams;
   const valid=(day?:string)=>!day||/^[1-9]\d{3}-\d{2}-\d{2}$/.test(day)&&new Date(day+'T00:00Z').toJSON()?.slice(0,10)===day;
   const filterValid=valid(tu)&&valid(den)&&(!tu||!den||tu<=den);
   const history=metrics?await transaction(async client=>({checks:(await periods(client,account)).slice(0,5),
     receipts:(await listDocuments(client,()=>true,'receipts',{search:'',from:null,to:null,page:1})).items.slice(0,5)})):null;
-  const profit=metrics?await profitReport(filterValid?tu:undefined,filterValid?den:undefined,ky):null;
+  const profit=metrics?await profitReport(filterValid?tu:undefined,filterValid?den:undefined,ky,!ky&&!tu&&!den&&phamvi!=='all'):null;
+  const profitScope=new URLSearchParams(profit?.period?{ky:profit.period}:tu||den?{tu:tu??'',den:den??''}:{phamvi:'all'});
   const total = stock ? stockTotal(stock.summary,stock.total) : null;
   const peak = metrics?.series.reduce((max,day)=>Math.max(max,Number(day.revenue??0),Number(day.expense??0)),1) ?? 1;
   const business = process.env.KIMLOAN_DB_NAME === 'kimloan_business_tuy_loan';
@@ -36,17 +37,19 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
     </div>
     {metrics && <>
       {profit&&<section className="panel history"><form className="product-search">
-        <label>Kỳ kiểm kê <select name="ky" defaultValue={ky??''}><option value="">Theo khoảng ngày hoặc lũy kế</option>
+        <label>Kỳ kiểm kê <select name="ky" defaultValue={profit.period??''}><option value="">Theo khoảng ngày hoặc lũy kế</option>
           {profit.options.map(o=><option key={o.id} value={o.id.slice(6)}>{o.title}</option>)}</select></label>
         <label>Từ ngày <input name="tu" type="date" defaultValue={tu}/></label>
         <label>Đến ngày <input name="den" type="date" defaultValue={den}/></label>
-        <button className="button secondary">Lọc chỉ số tài chính</button><Link href="/" className="button">Lũy kế toàn bộ</Link>
+        <input type="hidden" name="phamvi" value="all"/>
+        <button className="button secondary">Lọc chỉ số tài chính</button><Link href="/?phamvi=all" className="button">Lũy kế toàn bộ</Link>
       </form><p className="muted">{profit.scopeLabel} · Kho và mã bán chạy hiển thị lũy kế.</p></section>}
       <section className="dashboard-grid history" aria-label="Chỉ số kinh doanh">
         {[
           ['Doanh thu thực tế',profit?.revenue??null,true],['Doanh thu lý thuyết',profit?.sale??null,true],
           ['Lợi nhuận gộp thực tế',profit?.actual??null,true],['Khuyến mãi và mất hàng',profit?.gap??null,true],
-          ['Chi phí đã ghi',profit?.expenses??null,true],
+          ['Chi phí đã ghi dùng đối chiếu',profit?.comparisonExpenses??null,true],
+          ['Lợi nhuận còn lại sau chi phí đã ghi',profit?.remaining??null,true],
           ['Lợi nhuận ròng',profit?.net??null,true],['Số lượng nhập',metrics.totals.received,false],
           ['Số lượng bán',metrics.totals.sold,false],
           [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
@@ -61,7 +64,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
       {profit&&<section className="dashboard-grid history">
         <article className="panel"><h2>Phân tích lợi nhuận</h2>
           {[['Lãi gộp lý thuyết',profit.gross],['Lãi gộp thực tế',profit.actual],['Lãi ròng',profit.net]].map(([name,value])=>
-            <p key={name}>{name} · {value===null?'Chưa xác định':money(value)}</p>)}<Link className="text-link" href="/loi-nhuan">Xem biểu đồ lợi nhuận</Link>
+            <p key={name}>{name} · {value===null?'Chưa xác định':money(value)}</p>)}<Link className="text-link" href={'/loi-nhuan?'+profitScope}>Xem biểu đồ lợi nhuận</Link>
         </article>
         <article className="panel"><h2>Cơ cấu chi phí</h2>
           {[['Đầu tư ban đầu',profit.investment],['Hoạt động',profit.operating]].map(([name,value])=><p key={name}>{name} · {value===null?'Chưa xác định':money(value)}

@@ -4,8 +4,8 @@ F02 Nhập hàng: tạo đợt, nhiều dòng mã hàng, số lượng nguyên d
 F03 Hàng bán: nhập trực tiếp số lượng theo mã và ngày/kỳ; kiểm tra tồn âm, trùng kỳ; không suy diễn từ kiểm kê.
 F04 Kiểm kê: lưu ảnh chụp số lượng thực tế theo thời điểm, hiển thị chênh lệch, chỉ điều chỉnh sau phê duyệt.
 F05 Chi phí: nhập ngày, loại, số tiền, nội dung, hạng mục linh hoạt, người chi; lọc và tổng hợp.
-F06 Doanh thu: nhập tiền mặt/chuyển khoản theo ngày, tổng tự động, lọc thời gian, chống trùng.
-F07 Lợi nhuận: tính theo FORMULAS.md, mốc kiểm kê rõ ràng, truy vết chi tiết, không tự tính tỷ suất chưa duyệt.
+F06 Doanh thu: nhập tổng thực thu theo ngày, lọc thời gian, tìm kiếm, chống trùng, xác nhận cập nhật và lưu lịch sử. Báo cáo theo ngày gồm tổng, trung bình, ngày cao nhất, số ngày ghi nhận, biểu đồ và Excel. Đối soát với tổng kỳ ở mục riêng.
+F07 Lợi nhuận: mặc định kỳ kiểm kê đã chốt gần nhất, có báo cáo khoảng ngày và lũy kế. Chỉ tiêu và tỷ suất theo FORMULAS.md. Dùng tổng kỳ đã được xác nhận, tách riêng số còn lại sau chi phí đã ghi nếu lợi nhuận ròng chưa đủ dữ liệu.
 F08 Dashboard: doanh thu, tồn, số lượng bán, chi phí, lợi nhuận, xếp hạng sản phẩm; không dùng dữ liệu minh họa như dữ liệu thật.
 F09 Excel: xem trước, ánh xạ cột, báo lỗi, xác nhận nhập, xuất dữ liệu theo bộ lọc; nhập lại không tạo trùng ngoài ý muốn.
 F10 Bảo mật: xác thực, phân quyền phía máy chủ, lịch sử sửa, không xóa vĩnh viễn tùy tiện, sao lưu và khôi phục. Quyền quản lý chi tiết chờ duyệt.
