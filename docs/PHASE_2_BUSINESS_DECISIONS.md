@@ -28,3 +28,9 @@ Kiệt đã nghiệm thu giai đoạn 1 và phê duyệt triển khai giai đo�
 ## Tình trạng thực hiện
 
 Đã triển khai và kiểm thử các quy tắc đã duyệt. Bản chạy thử cục bộ chờ Kiệt nghiệm thu. Quy trình thao tác ở PHASE_2_OPERATIONS.md. Các quyết định về giá vốn, giá trị tồn và tỷ suất tiếp tục chờ Kiệt.
+
+## Ghi bán theo kiểm kê định kỳ
+
+Phương thức chính là ghi tồn thực tế và chốt kỳ kiểm kê. Số bán của từng mã bằng tồn thực tế kỳ trước cộng nhập và điều chỉnh đã duyệt có dấu, trừ tồn thực tế kỳ này. Số đã bán thủ công được khấu trừ khi ghi phần bổ sung. Ghi nhận tồn thực tế và phần bán bổ sung trong cùng giao dịch. Tồn cuối làm cơ sở kỳ tiếp theo. Phiếu và lịch sử đã chốt được bảo toàn.
+
+Kỳ lịch sử đầu tiên có thể được ghi với ngày giờ chưa xác định. Kỳ đó lưu các phiếu nhập đã xác nhận thuộc kỳ, số tồn đầu đã xác nhận và bảng kiểm kê chi tiết. Ngày ghi vào hệ thống lưu riêng. Khi bổ sung ngày giờ, hệ thống kiểm tra thứ tự các chứng từ. Số bán suy ra qua kiểm kê được xem theo kỳ, không phân bổ theo ngày. Khi thiếu số đếm, mã hàng tiếp tục ở trạng thái chưa xác định.

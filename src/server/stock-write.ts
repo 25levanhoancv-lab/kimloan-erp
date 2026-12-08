@@ -2,7 +2,7 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import type { Account } from './auth';
 import { check, identifier, openingInput, permissions, record, text, type Entry, type Kind, type Permission } from './stock-input';
-import { assertStock, audit, checksum, ensureEditableHistory, mapProducts, movements, need, opening, overlaps, stockSummary, type Access, type Movement } from './stock-ledger';
+import { assertStock, audit, checksum, ensureEditableHistory, ensureUnclosed, mapProducts, movements, need, opening, overlaps, stockSummary, untimedPeriod, type Access, type Movement } from './stock-ledger';
 
 type DocumentRow = {
   id: string; kind: Kind; version: number; starts_at: Date; ends_at: Date | null;
@@ -35,6 +35,7 @@ export async function setOpening(client: PoolClient, actor: Account, raw: unknow
   }
   for (const line of payload.lines) {
     const id = ids.get(line.sku)!.id;
+    check(!await untimedPeriod(client,id),'Mã này đã có tồn đầu xác nhận qua kỳ kiểm kê lịch sử.',409);
     const ledger = await movements(client, id);
     const earlier = ledger.some(row => row.start <= payload.startsAt);
     check(!earlier || payload.includesEarlier, 'Xác nhận các giao dịch trước hoặc tại mốc đã được phản ánh trong tồn đầu của ' + line.sku + '.', 409);
@@ -65,6 +66,7 @@ async function previousDocument(client: PoolClient, input: Entry) {
 
 export async function planEntry(client: PoolClient, access: Access, input: Entry, staged?: Map<string, Movement[]>) {
   canWrite(access, input.kind, Boolean(input.id));
+  check(!input.code.startsWith('KKKY-'),'Mã KKKY dành cho kỳ kiểm kê đã chốt.',409);
   const { old, lines: previous } = await previousDocument(client, input);
   const duplicate = (await client.query('SELECT 1 FROM stock_documents WHERE kind=$1 AND code=$2 AND ($3::bigint IS NULL OR id<>$3)',
     [input.kind, input.code, input.id])).rowCount;
@@ -213,6 +215,7 @@ export async function approve(client: PoolClient, actor: Account, access: Access
   `, [id])).rows[0];
   check(row && !row.approved_at, 'Đề nghị đã duyệt hoặc không tồn tại.', 409);
   const at = row.starts_at.toISOString();
+  await ensureUnclosed(client,row.product_id,at);
   const base = await opening(client, row.product_id);
   const ledger = await movements(client, row.product_id);
   const snapshot = stockSummary(base, ledger, at);

@@ -83,3 +83,7 @@ Lô danh mục v3 đã được kiểm tra đủ 34 mã trên cơ sở dữ li�
 - Có phân hệ chi phí, doanh thu ngày, báo cáo lợi nhuận 1.0, tổng quan, nhật ký, quyền quản lý và đổi mật khẩu. Các chỉ số thiếu đầu vào hiển thị chưa xác định. Giữ các quyết định giá vốn và tỷ suất ở trạng thái chờ.
 - Tích hợp và chuyển lịch sử tạm dừng. Mã tích hợp và dữ liệu nguồn được lưu riêng. Tài khoản thử trước đây đã vô hiệu hóa trên cơ sở dữ liệu kinh doanh. Git cục bộ, chưa cấu hình remote.
 - Mở, tắt và sao lưu qua các tệp .cmd. Hướng dẫn và báo cáo được xuất riêng theo yêu cầu. Chờ Kiệt nghiệm thu vận hành trước khi quyết định đưa website online.
+
+## Vận hành theo kỳ kiểm kê
+
+Kiểm kê định kỳ là luồng chính cho số hàng bán. Số bán suy ra và tồn cuối được ghi đồng thời, có đối chiếu giao dịch bán nhập thủ công, nhiều đợt nhập và các điều chỉnh đã duyệt. Báo cáo theo kỳ giữ riêng số bán chưa có ngày giờ và bảo toàn lịch sử. Công thức tài chính 1.0 tiếp tục áp dụng.

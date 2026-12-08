@@ -4,7 +4,9 @@ import { check, entryInput, permissions, record, StockError, text, type Permissi
 import { need, readAccess, transaction, type Access } from '../../../server/stock-ledger';
 import { filters, documentDetail, inventory, inventoryDetail, listDocuments, openingHistory, requireView, settings, views, type View } from '../../../server/stock-read';
 import { approve, cancelReceipt, grant, planEntry, postEntry, propose, setOpening } from '../../../server/stock-write';
-import { category, parseExcel, processExcel, template, xlsx } from '../../../server/stock-xlsx';
+import { category, parseExcel, periodTemplate, processExcel, readPeriodExcel, template, xlsx } from '../../../server/stock-xlsx';
+import { closePeriod, periods } from '../../../server/stock-period';
+import { dateUntimed } from '../../../server/stock-period-unknown';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,6 +84,10 @@ export async function GET(request: Request) {
       switch (query.get('op')) {
         case 'access':
           return json({ owner: actor.role === 'owner', allowed: Object.keys(permissions).filter(key => access(key as Permission)) });
+        case 'periods': return json(await periods(client,actor));
+        case 'period-template':
+          check(actor.role==='owner','Chỉ chủ dự án được lập kỳ kiểm kê.',403);
+          return periodTemplate();
         case 'settings':
           return json(await settings(client, actor));
         case 'catalog':
@@ -125,6 +131,9 @@ export async function GET(request: Request) {
 
 async function edit(client: PoolClient, actor: Account, access: Access, body: Record<string, unknown>) {
   switch (body.op) {
+    case 'period-preview': return closePeriod(client,actor,body,false);
+    case 'period-close': return closePeriod(client,actor,body,true);
+    case 'period-date': return dateUntimed(client,actor,body);
     case 'opening': return setOpening(client, actor, body);
     case 'preview': {
       const input = entryInput(body);
@@ -174,6 +183,10 @@ export async function POST(request: Request) {
       try { form = await data.formData(); } catch { throw new StockError('Tệp tải lên không đúng định dạng.'); }
       const file = form.get('file');
       check(file instanceof File, 'Chọn tệp Excel.');
+      if(form.get('category')==='count-period') {
+        check(actor.role==='owner','Chỉ chủ dự án được lập kỳ kiểm kê.',403);
+        return json({lines:await readPeriodExcel(file)});
+      }
       const kind = category(form.get('category'));
       const confirmed = text(form.get('confirmed'), 'Mã xác nhận', 64) || undefined;
       // Check permissions before decompressing an upload, then recheck inside the write transaction.

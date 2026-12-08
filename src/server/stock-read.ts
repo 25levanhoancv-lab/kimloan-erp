@@ -36,7 +36,11 @@ type InventoryRow = Item & {
 
 async function allInventory(client: PoolClient, search: string) {
   const rows = (await client.query<InventoryRow>(`
-    WITH activity AS (
+    WITH untimed AS (
+      SELECT (item->>'id')::bigint AS product_id,(item->>'sold')::bigint AS sold
+      FROM stock_audit a CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
+      WHERE a.entity='period' AND a.operation='close-unknown'
+    ), activity AS (
       SELECT l.product_id,d.kind,d.starts_at,l.quantity
       FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
       WHERE NOT d.canceled AND d.kind<>'count'
@@ -49,15 +53,17 @@ async function allInventory(client: PoolClient, search: string) {
         SUM(a.quantity) FILTER (WHERE a.kind LIKE 'sale_%') AS sold,
         SUM(a.quantity) FILTER (WHERE a.kind='adjust' AND a.quantity>0) AS up,
         -SUM(a.quantity) FILTER (WHERE a.kind='adjust' AND a.quantity<0) AS down
-      FROM activity a LEFT JOIN warehouse_clock w ON true
-      WHERE w.opened_at IS NULL OR a.starts_at>w.opened_at
+      FROM activity a LEFT JOIN warehouse_clock w ON true LEFT JOIN untimed u ON u.product_id=a.product_id
+      WHERE u.product_id IS NOT NULL OR w.opened_at IS NULL OR a.starts_at>w.opened_at
       GROUP BY a.product_id
     )
-    SELECT p.id,p.sku,p.name,o.quantity AS opening,
-      COALESCE(t.received,0)::text AS received,COALESCE(t.sold,0)::text AS sold,
+    SELECT p.id,p.sku,p.name,(CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END)::text AS opening,
+      COALESCE(t.received,0)::text AS received,(COALESCE(t.sold,0)+COALESCE(u.sold,0))::text AS sold,
       COALESCE(t.up,0)::text AS up,COALESCE(t.down,0)::text AS down,
-      (o.quantity+COALESCE(t.received,0)-COALESCE(t.sold,0)+COALESCE(t.up,0)-COALESCE(t.down,0))::text AS quantity
+      ((CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END)+COALESCE(t.received,0)
+        -COALESCE(t.sold,0)-COALESCE(u.sold,0)+COALESCE(t.up,0)-COALESCE(t.down,0))::text AS quantity
     FROM products p LEFT JOIN opening_stock o ON p.id=o.product_id LEFT JOIN totals t ON t.product_id=p.id
+      LEFT JOIN untimed u ON u.product_id=p.id
     WHERE $1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0
     ORDER BY p.sku
   `, [search])).rows;
@@ -81,6 +87,7 @@ export async function inventory(client: PoolClient, access: Access, search: stri
   return {
     clock, total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
+      knownQuantity: String(summary.quantity), unknownCount: rows.filter(item=>item.quantity===null).length,
       quantity: complete ? String(summary.quantity) : null },
   };
 }
@@ -93,8 +100,9 @@ export async function inventoryDetail(client: PoolClient, access: Access, raw: u
   const base = await opening(client, id);
   const rows = await movements(client, id);
   const snapshot = stockSummary(base, rows, asOf ? moment(asOf) : undefined);
-  return { product, opening: base, snapshot: snapshot ? { ...snapshot, hash: undefined } : null,
-    movements: rows.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 250) };
+  return { product, opening: base ? {...base,at:base.orderingOnly?null:base.at} : null, snapshot: snapshot ? { ...snapshot, hash: undefined } : null,
+    movements: rows.sort((a, b) => b.start.localeCompare(a.start)).slice(0, 250)
+      .map(row=>row.untimed?{...row,start:null}:row) };
 }
 
 type ListInput = { search: string; from: string | null; to: string | null; page: number; exportAll?: boolean };

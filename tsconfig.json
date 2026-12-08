@@ -41,7 +41,9 @@
     ".next-business-preview/types/**/*.ts",
     ".next-business-preview/dev/types/**/*.ts",
     ".next-finance/types/**/*.ts",
-    ".next-finance/dev/types/**/*.ts"
+    ".next-finance/dev/types/**/*.ts",
+    ".next-period/types/**/*.ts",
+    ".next-period/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

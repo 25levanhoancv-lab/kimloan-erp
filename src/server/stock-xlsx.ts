@@ -104,6 +104,25 @@ function cell(value: unknown) {
   return value.trim();
 }
 
+export function periodTemplate() {
+  return xlsx(['Mã sản phẩm','Tồn thực tế'],[],'KIMLOAN-mau-kiem-ke-ky');
+}
+
+export async function readPeriodExcel(file: File) {
+  check(/\.xlsx$/i.test(file.name)&&file.size>0&&file.size<=2*1024*1024,'Chọn tệp XLSX tối đa 2 MB.');
+  const bytes=Buffer.from(await file.arrayBuffer());
+  await inspectZip(bytes);
+  let data;
+  try { data=await readSheet(bytes); } catch { throw new StockError('Không đọc được bảng tính XLSX.'); }
+  const header=data[0];
+  check(header?.length===2&&header[0]==='Mã sản phẩm'&&header[1]==='Tồn thực tế','Tệp không đúng hai cột của mẫu.');
+  check(data.length>=2&&data.length<=251,'Tệp cần từ 1 đến 250 dòng.');
+  return data.slice(1).filter(row=>row.some(value=>value!=null&&value!=='')).map((row,index)=>({
+    sku:text(cell(row[0]),'Mã sản phẩm dòng '+(index+2),60,true),
+    quantity:integer(cell(row[1]),'Tồn thực tế dòng '+(index+2)),
+  }));
+}
+
 export async function parseExcel(kind: Category, file: File): Promise<FileImport> {
   check(/\.xlsx$/i.test(file.name) && file.size > 0 && file.size <= 2 * 1024 * 1024, 'Chọn tệp XLSX tối đa 2 MB.');
   const bytes = Buffer.from(await file.arrayBuffer());

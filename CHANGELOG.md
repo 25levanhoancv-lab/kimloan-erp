@@ -111,3 +111,9 @@
 
 - Tạo bốn lối tắt trên Desktop, cấu hình khởi động website với Chrome và bổ sung hướng dẫn kiểm tra sau khi khởi động lại Windows.
 - Kiểm tra đúng danh mục chính thức và chưa có giao dịch, tạo bản sao lưu trước nhập liệu và phục hồi thử vào cơ sở dữ liệu riêng.
+
+### Quản lý hàng bán theo kỳ kiểm kê
+
+- Bổ sung nhập tồn thực tế bằng tay hoặc Excel, xem trước và chốt kỳ. Tồn cuối làm căn cứ của kỳ sau, với đối soát đợt nhập và điều chỉnh đã duyệt.
+- Lưu kỳ lịch sử chưa biết ngày giờ theo thứ tự chứng từ. Cập nhật danh mục tồn, số bán lũy kế, xếp hạng và lợi nhuận theo kỳ.
+- Kiểm thử trên bản phục hồi trước khi ghi dữ liệu thực. Đã đối chiếu số bán thủ công để tránh trừ tồn hai lần, khóa thao tác ảnh hưởng các kỳ đã chốt và giữ mốc chưa biết ngoài báo cáo theo ngày.

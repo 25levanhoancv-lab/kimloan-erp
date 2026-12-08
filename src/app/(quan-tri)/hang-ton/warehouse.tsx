@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ArrowDownToLine, Boxes, ClipboardList, PackagePlus, Plus, Search, Sheet, TrendingDown } from 'lucide-react';
 import { EntryForm } from './entry-form';
 import { ExcelPanel } from './excel-panel';
+import { PeriodPanel } from './period-panel';
 import { at, download, fmt, kindNames, money, stockApi, titles, type Access, type Detail, type Doc, type Inventory, type Item, type Page, type View } from './stock-browser';
 
 const tabs = [
@@ -92,7 +93,7 @@ export function Warehouse() {
   const docs = result && 'showPrice' in result ? result : null;
 
   return <>
-    <div className="page-title"><div><h1>Hàng tồn &amp; đã bán</h1><p className="muted">Chi nhánh Túy Loan · Dữ liệu giả lập</p></div>
+    <div className="page-title"><div><h1>Hàng tồn &amp; đã bán</h1><p className="muted">Chi nhánh Túy Loan</p></div>
       <div className="actions">{can('excelIn') && <button className="button secondary" type="button" onClick={() => setExcel(!excel)}><Sheet size={17}/>{excel ? 'Đóng Excel' : 'Nhập Excel'}</button>}
         {can('excelOut') && mayRead && <button className="button secondary" type="button" onClick={() => void download({ op: 'export', view, ...filter }).catch(error => setIssue(error.message))}><ArrowDownToLine size={17}/>Xuất Excel</button>}</div>
     </div>
@@ -102,6 +103,7 @@ export function Warehouse() {
     {feedback && <p className="notice" role="status">{feedback}</p>}
     {issue && <p className="notice error stock-issue" role="alert">{issue}</p>}
     {excel && access && <ExcelPanel access={access} onSaved={saved}/>}
+    {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved}/>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
     {overview && <div className="stock-summary">
       {([
@@ -134,7 +136,8 @@ export function Warehouse() {
       </details>)}</section>}
     {busy && <p className="notice" role="status">Đang tải dữ liệu kho…</p>}
     {overview && <section className="panel table-panel">
-      <p className="stock-table-meta">{overview.clock ? 'Mốc tồn đầu: ' + at(overview.clock.opened_at) : 'Chưa thiết lập mốc tồn đầu.'}</p>
+      <p className="stock-table-meta">{overview.clock ? 'Mốc tồn đầu: ' + at(overview.clock.opened_at) : 'Ngày giờ tồn đầu chưa xác định.'}
+        {overview.summary.unknownCount>0&&<> · Tồn đã xác định {fmt(overview.summary.knownQuantity)} · {overview.summary.unknownCount} mã chưa xác định</>}</p>
       <div className="table-scroll"><table><thead><tr><th>Mã hàng</th><th>Sản phẩm</th><th>Tồn đầu</th><th>Nhập</th><th>Bán</th><th>Tăng</th><th>Giảm</th><th>Tồn</th><th>Giá trị tồn</th></tr></thead>
         <tbody>{overview.items.map(item => <tr key={item.id}><td><button className="stock-link" type="button" onClick={() => { setStockAt(''); void showLedger(item.id); }}>{item.sku}</button></td><td>{item.name}</td>
           {[item.opening,item.received,item.sold,item.up,item.down,item.quantity].map((value, index) => <td key={index}>{fmt(value)}</td>)}<td>Chưa xác định</td></tr>)}</tbody>

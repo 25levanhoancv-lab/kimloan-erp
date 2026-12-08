@@ -21,7 +21,7 @@ export async function profitReport(from: string, to: string) {
           d.starts_at>=b.begins AND coalesce(d.ends_at,d.starts_at)<=b.ends AND d.starts_at<b.ends AS fits
         FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
         CROSS JOIN bounds b
-        WHERE NOT d.canceled AND d.kind<>'count' AND d.starts_at<b.ends
+        WHERE NOT d.canceled AND d.kind<>'count' AND left(d.code,5)<>'KKKY-' AND d.starts_at<b.ends
           AND (d.starts_at>=b.begins OR d.ends_at>b.begins)
       ), priced AS (
         SELECT l.*, CASE WHEN o.quantity=0 AND s.price_count=1 AND s.missing=0 AND s.available>=l.quantity

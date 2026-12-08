@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-const localBuilds = ['.next-integration', '.next-business-preview', '.next-finance'];
+const localBuilds = ['.next-integration', '.next-business-preview', '.next-finance', '.next-period'];
 const requestedBuild = process.env.KIMLOAN_DIST_DIR ?? '';
 const config: NextConfig = {
   distDir: localBuilds.includes(requestedBuild) ? requestedBuild : '.next-phase2',

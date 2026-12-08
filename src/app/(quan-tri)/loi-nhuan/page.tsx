@@ -3,6 +3,7 @@ import { requireUser } from '../../../server/auth';
 import { profitReport } from '../../../server/profit-report';
 import { readAccess, transaction } from '../../../server/stock-ledger';
 import { money } from '../../format';
+import { periods } from '../../../server/stock-period';
 
 function valid(date: string|undefined): date is string {
   if (!date || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) return false;
@@ -16,8 +17,21 @@ export default async function Profit({searchParams}:{searchParams:Promise<{tu?:s
   if(!access('profit')||!access('cost')||!access('purchase')||!access('revenueRead')||!access('expenseRead')) forbidden();
   const {tu,den}=await searchParams;
   const report=valid(tu)&&valid(den)&&tu<=den?await profitReport(tu,den):null;
+  const closed=actor.role==='owner'?await transaction(client=>periods(client,actor)):[];
+  const sum=(rows:Record<string,string|null>[],key:string)=>
+    rows.some(row=>row[key]==null)?null:String(rows.reduce((total,row)=>total+BigInt(row[key]!),0n));
   return <>
     <div className="page-title"><h1>Tính lợi nhuận</h1></div>
+    {closed.length>0&&<section className="panel history"><h2>Lợi nhuận theo kỳ kiểm kê đã chốt</h2>
+      <div className="table-scroll"><table><thead><tr><th>Kỳ</th><th>Mốc kiểm kê</th><th>Đã bán</th>
+        <th>Giá vốn</th><th>Doanh thu lý thuyết</th><th>Lãi gộp lý thuyết</th></tr></thead>
+        <tbody>{closed.map(row=><tr key={row.ref}><td>{row.snapshot.title??row.code}</td>
+          <td>{row.cutoff?new Date(row.cutoff).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa xác định'}</td>
+          <td>{BigInt(sum(row.snapshot.items,'sold')??'0').toLocaleString('vi-VN')}</td>
+          {['cost','revenue','gross'].map(key=>{const value=sum(row.snapshot.items,key);return <td key={key}>{value===null?'Chưa xác định':money(value)}</td>;})}
+        </tr>)}</tbody></table></div>
+      <p className="muted">Số bán suy ra qua kiểm kê nằm trong bảng theo kỳ. Hệ thống không phân bổ số này vào báo cáo theo ngày.</p>
+    </section>}
     <section className="panel history"><form className="product-search">
       <label>Từ ngày <input type="date" name="tu" defaultValue={tu} required /></label>
       <label>Đến ngày <input type="date" name="den" defaultValue={den} required /></label>

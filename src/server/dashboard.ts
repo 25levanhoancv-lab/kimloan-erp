@@ -11,11 +11,17 @@ export async function dashboardMetrics() {
       FROM finance_entries GROUP BY entry_date ORDER BY entry_date DESC LIMIT 14
     `),
     db.query<{sku:string; name:string; sold:string}>(`
-      SELECT p.sku,p.name,sum(l.quantity)::text AS sold FROM products p
-      JOIN stock_document_lines l ON p.id=l.product_id
-      JOIN stock_documents d ON d.id=l.document_id AND d.version=l.version
-      WHERE d.kind IN ('sale_day','sale_period') AND NOT d.canceled AND l.quantity>0
-      GROUP BY p.id ORDER BY sum(l.quantity) DESC,p.sku LIMIT 5
+      WITH sales AS (
+        SELECT l.product_id,l.quantity FROM stock_document_lines l
+        JOIN stock_documents d ON d.id=l.document_id AND d.version=l.version
+        WHERE d.kind IN ('sale_day','sale_period') AND NOT d.canceled
+        UNION ALL
+        SELECT (item->>'id')::bigint,(item->>'sold')::bigint FROM stock_audit a
+        CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
+        WHERE a.entity='period' AND a.operation='close-unknown'
+      )
+      SELECT p.sku,p.name,sum(s.quantity)::text AS sold FROM products p JOIN sales s ON p.id=s.product_id
+      WHERE s.quantity>0 GROUP BY p.id ORDER BY sum(s.quantity) DESC,p.sku LIMIT 5
     `),
     db.query<{revenue:string|null; expense:string|null; receipt:string|null; received:string|null; sold:string|null; net:string|null}>(`
       WITH money AS (
@@ -29,9 +35,14 @@ export async function dashboardMetrics() {
             THEN sum(l.quantity::numeric*l.unit_price) FILTER(WHERE d.kind='receipt') END AS receipt
         FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
         WHERE NOT d.canceled
-      ) SELECT revenue::text,expense::text,received::text,sold::text,receipt::text,
+      ), untimed AS (
+        SELECT sum((item->>'sold')::bigint) AS sold FROM stock_audit a
+        CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
+        WHERE a.entity='period' AND a.operation='close-unknown'
+      ) SELECT revenue::text,expense::text,received::text,
+          CASE WHEN stock.sold IS NOT NULL OR untimed.sold IS NOT NULL THEN (coalesce(stock.sold,0)+coalesce(untimed.sold,0))::text END AS sold,receipt::text,
           CASE WHEN complete_expenses THEN (revenue-receipt-expense)::text END AS net
-        FROM money CROSS JOIN stock
+        FROM money CROSS JOIN stock CROSS JOIN untimed
     `),
   ]);
   return {series:series.rows.reverse(), products:products.rows, totals:totals.rows[0]};
