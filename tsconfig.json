@@ -49,7 +49,9 @@
     ".next-sales/types/**/*.ts",
     ".next-sales/dev/types/**/*.ts",
     ".next-count-report/types/**/*.ts",
-    ".next-count-report/dev/types/**/*.ts"
+    ".next-count-report/dev/types/**/*.ts",
+    ".next-business-ui/types/**/*.ts",
+    ".next-business-ui/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

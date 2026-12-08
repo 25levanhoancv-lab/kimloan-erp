@@ -1,65 +1,68 @@
 import 'server-only';
-import { database } from './db';
+import type { PoolClient } from 'pg';
+import { profitFormula } from '../lib/profit-formula';
+import { transaction,type Access } from './stock-ledger';
+import { salesReport } from './sales-report';
+import { check,moment } from './stock-input';
+import { confirmedRevenue } from './revenue-report';
 
-export async function profitReport(from: string, to: string) {
-  const client=await database().connect();
-  try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const params=[from,to];
-    const finance = (await client.query<{revenue:string|null;investment:string|null;operating:string|null}>(`
-      SELECT sum(cash::numeric+transfer) FILTER (WHERE kind='revenue')::text AS revenue,
-        sum(amount) FILTER (WHERE kind='investment')::text AS investment,
-        sum(amount) FILTER (WHERE kind='operating')::text AS operating
-      FROM finance_entries WHERE entry_date BETWEEN $1::date AND $2::date
-    `,params)).rows[0];
-    const stock = (await client.query<{receipt:string|null;received:string|null;sold:string|null;sale:string|null;cost:string|null}>(`
-      WITH bounds AS (
-        SELECT $1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AS begins,
-          ($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh' AS ends
-      ), lines AS (
-        SELECT d.kind,d.starts_at,d.ends_at,l.product_id,l.quantity,l.unit_price,
-          d.starts_at>=b.begins AND coalesce(d.ends_at,d.starts_at)<=b.ends AND d.starts_at<b.ends AS fits
-        FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
-        CROSS JOIN bounds b
-        WHERE NOT d.canceled AND d.kind<>'count' AND left(d.code,5)<>'KKKY-' AND d.starts_at<b.ends
-          AND (d.starts_at>=b.begins OR d.ends_at>b.begins)
-      ), priced AS (
-        SELECT l.*, CASE WHEN o.quantity=0 AND s.price_count=1 AND s.missing=0 AND s.available>=l.quantity
-          AND NOT EXISTS (
-            SELECT 1 FROM stock_adjustments a JOIN stock_documents c ON c.id=a.count_id
-            WHERE a.product_id=l.product_id AND a.approved_at IS NOT NULL AND a.quantity>0
-              AND c.starts_at<=coalesce(l.ends_at,l.starts_at)
-          ) THEN s.price END AS cost
-        FROM lines l
-        LEFT JOIN opening_stock o ON o.product_id=l.product_id
-        LEFT JOIN LATERAL (
-          SELECT count(DISTINCT r.unit_price) AS price_count,count(*) FILTER(WHERE r.unit_price IS NULL) AS missing,
-            min(r.unit_price) AS price,sum(r.quantity) FILTER(WHERE d.starts_at<=l.starts_at) AS available
-          FROM stock_documents d JOIN stock_document_lines r ON r.document_id=d.id AND r.version=d.version
-          JOIN warehouse_clock w ON w.opened_at<d.starts_at
-          WHERE NOT d.canceled AND d.kind='receipt' AND r.product_id=l.product_id
-            AND (d.starts_at<=l.starts_at OR d.starts_at<l.ends_at)
-        ) s ON l.kind<>'receipt'
-      )
-      SELECT CASE WHEN bool_and(unit_price IS NOT NULL) FILTER(WHERE kind='receipt')
-          THEN sum(quantity::numeric*unit_price) FILTER(WHERE kind='receipt') END::text AS receipt,
-        sum(quantity) FILTER(WHERE kind='receipt')::text AS received,
-        CASE WHEN bool_and(fits) FILTER(WHERE kind<>'receipt')
-          THEN sum(quantity) FILTER(WHERE kind<>'receipt') END::text AS sold,
-        CASE WHEN bool_and(fits AND unit_price IS NOT NULL) FILTER(WHERE kind<>'receipt' AND quantity>0)
-          THEN sum(quantity::numeric*unit_price) FILTER(WHERE kind<>'receipt' AND quantity>0) END::text AS sale,
-        CASE WHEN bool_and(fits AND cost IS NOT NULL) FILTER(WHERE kind<>'receipt' AND quantity>0)
-          THEN sum(quantity::numeric*cost) FILTER(WHERE kind<>'receipt' AND quantity>0) END::text AS cost
-      FROM priced
-    `,params)).rows[0];
-    const minus = (a:string|null,b:string|null) => a===null||b===null?null:String(BigInt(a)-BigInt(b));
-    const costs=finance.investment===null||finance.operating===null?null:String(BigInt(finance.investment)+BigInt(finance.operating));
-    const gross=minus(stock.sale,stock.cost);
-    const actual=minus(finance.revenue,stock.receipt);
-    await client.query('COMMIT');
-    return {...finance,...stock,costs,gross,actual,gap:minus(gross,actual),net:minus(actual,costs)};
-  } catch(error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {client.release();}
+type Scope={period?:string;from?:string;to?:string};
+const date=(x:string)=>moment(x+'T00:00').slice(0,10);
+const allAccess:Access=()=>true;
+const sum=(values:(string|null)[])=>values.length&&values.every(v=>v!==null)
+  ?String(values.reduce((a,v)=>a+BigInt(v!),0n)):null;
+
+export async function computeProfit(client:PoolClient,scope:Scope) {
+  let from=scope.from||null,to=scope.to||null;
+  if(from)date(from);if(to)date(to);
+  check(!from||!to||from<=to,'Khoảng ngày không hợp lệ.');
+  const sales=await salesReport(client,allAccess,new URLSearchParams(),true);
+  const valid=sales.items.filter(row=>!row.canceled);
+  const selected=scope.period?valid.find(row=>row.id==='count:'+scope.period):null;
+  check(!scope.period||selected,'Không tìm thấy kỳ kiểm kê.',404);
+  if(selected){
+    from=selected.startsOn;to=selected.endsOn;
+    if(from&&to){
+      const earlier=valid.filter(row=>row.source==='inventory'&&row.id!==selected.id&&row.endsOn&&row.endsOn<to!)
+        .map(row=>row.endsOn!).sort().at(-1);
+      if(earlier){const next=new Date(Date.parse(earlier+'T00:00:00Z')+86400000).toISOString().slice(0,10);if(next>from)from=next;}
+    }
+  }
+  const cumulative=!scope.period&&!from&&!to;
+  const usable=Boolean(!scope.period||from&&to&&from<=to&&
+    valid.filter(row=>row.source==='inventory'&&row.endsOn===to).length===1);
+  const intersect=(a:string|null,b:string|null)=>!a||!b||(!from||b>=from)&&(!to||a<=to);
+  const inside=(a:string|null,b:string|null)=>Boolean(a&&b&&(!from||a>=from)&&(!to||b<=to));
+  const partialSales=!cumulative&&!selected&&valid.some(row=>intersect(row.startsOn,row.endsOn)&&!inside(row.startsOn,row.endsOn));
+  const lines=(selected?[selected]:cumulative?valid:valid.filter(row=>inside(row.startsOn,row.endsOn))).flatMap(row=>row.lines);
+  const sale=partialSales?null:sum(lines.map(l=>l.revenue));
+  const cost=partialSales?null:sum(lines.map(l=>l.cost));
+  const spending=await client.query<{kind:string;total:string|null;undated:string|null}>(`
+    SELECT kind,sum(amount) FILTER (WHERE $1 OR entry_date IS NOT NULL AND ($2::date IS NULL OR entry_date >= $2)
+        AND ($3::date IS NULL OR entry_date <= $3))::text AS total,
+      sum(amount) FILTER(WHERE entry_date IS NULL)::text AS undated
+    FROM finance_entries WHERE voided_at IS NULL AND kind IN ('investment','operating') GROUP BY kind`,[cumulative,from,to]);
+  const [investment,operating]=['investment','operating'].map(kind=>usable?spending.rows.find(r=>r.kind===kind)?.total??null:null);
+  const expenses=sum([investment,operating].filter(v=>v!==null));
+  const undated=sum(spending.rows.map(r=>r.undated).filter(v=>v!==null));
+  const confirmed=await confirmedRevenue(client);
+  const exact=selected?confirmed.find(r=>r.ref===scope.period):null;
+  const periodSources=confirmed.filter(r=>r.resolution!=='daily');
+  const matches=cumulative?periodSources:periodSources.filter(r=>inside(r.from,r.to));
+  const conflictingRevenue=!exact&&confirmed.some(r=>intersect(r.from,r.to)&&r.daily!==null&&r.daily!==r.amount&&!r.resolution);
+  const partialRevenue=!cumulative&&!exact&&periodSources.some(r=>intersect(r.from,r.to)&&!inside(r.from,r.to));
+  const daily=(await client.query<{amount:string|null}>(`
+    SELECT sum(coalesce(amount::numeric,cash::numeric+transfer))::text AS amount
+    FROM finance_entries d WHERE kind='revenue' AND voided_at IS NULL AND ($1::date IS NULL OR entry_date >= $1)
+      AND ($2::date IS NULL OR entry_date <= $2)
+      AND NOT EXISTS (SELECT 1 FROM finance_period_revenue p WHERE p.period_ref=ANY($3)
+        AND d.entry_date BETWEEN p.starts_on AND p.ends_on)`,[from,to,matches.map(r=>r.ref)])).rows[0].amount;
+  const revenue=exact?(exact.resolution==='daily'?exact.daily:exact.amount)
+    :usable&&!partialRevenue&&!conflictingRevenue?sum([daily,...matches.map(x=>x.amount)].filter(x=>x!==null)):null;
+  return {...profitFormula({sale,cost,revenue,expenses}),investment,operating,undated,partialSales,partialRevenue,conflictingRevenue,
+    options:sales.periods,scopeLabel:selected?.period??(cumulative?'Lũy kế toàn bộ':(from??'…')+' – '+(to??'…'))};
+}
+
+export async function profitReport(from?:string,to?:string,period?:string) {
+  return transaction(client=>computeProfit(client,{from,to,period}));
 }

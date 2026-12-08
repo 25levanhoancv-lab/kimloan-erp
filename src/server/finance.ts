@@ -6,8 +6,8 @@ import { need, readAccess, transaction } from './stock-ledger';
 
 export type FinanceKind = 'investment' | 'operating' | 'revenue';
 export type FinanceRow = {
-  id: string; kind: FinanceKind; entry_date: string; amount: string | null; cash: string | null;
-  transfer: string | null; description: string | null; category: string | null; payer: string | null; version: number;
+  id: string; kind: FinanceKind; entry_date: string|null; amount: string | null; cash: string | null;
+  transfer: string | null; description: string | null; category: string | null; payer: string | null; note:string|null; version: number;
 };
 
 function day(value: unknown) {
@@ -24,13 +24,16 @@ function filters(query: URLSearchParams, revenue: boolean) {
   const kind = query.get('loai') || null;
   check(!kind || (!revenue && ['investment', 'operating'].includes(kind)), 'Loại chi phí không hợp lệ.');
   const search = (query.get('q') ?? '').trim().slice(0, 150);
-  return [revenue, from, to, kind, search];
+  const payer=revenue?null:query.get('nguoi')||null;
+  const undated=!revenue&&query.get('chua-ngay')==='1';
+  return [revenue, from, to, kind, search,payer,undated];
 }
 
 const filterSql = `
-  WHERE (kind = 'revenue') = $1 AND ($2::date IS NULL OR entry_date >= $2)
+  WHERE voided_at IS NULL AND (kind = 'revenue') = $1 AND ($2::date IS NULL OR entry_date >= $2)
     AND ($3::date IS NULL OR entry_date <= $3) AND ($4::text IS NULL OR kind = $4)
     AND ($5::text = '' OR strpos(lower(concat_ws(' ', description, category, payer)), lower($5)) > 0)
+    AND ($6::text IS NULL OR payer=$6) AND (NOT $7::boolean OR entry_date IS NULL)
 `;
 
 export async function expenseBreakdown(query: URLSearchParams) {
@@ -46,11 +49,11 @@ export async function expenseBreakdown(query: URLSearchParams) {
 export async function financeList(query: URLSearchParams, revenue: boolean, exportAll = false) {
   const params = filters(query,revenue);
   const result = await database().query<FinanceRow & { total_rows: string; filtered_total: string }>(`
-    SELECT id,kind,entry_date::text,amount,cash,transfer,description,category,payer,version,
+    SELECT id,kind,entry_date::text,amount,cash,transfer,description,category,payer,note,version,
       count(*) OVER() AS total_rows, sum(COALESCE(amount::numeric, cash::numeric+transfer)) OVER()::text AS filtered_total
     FROM finance_entries
     ${filterSql}
-    ORDER BY entry_date DESC,id DESC LIMIT $6 OFFSET $7
+    ORDER BY entry_date DESC NULLS LAST,id DESC LIMIT $8 OFFSET $9
   `, [...params, exportAll ? 10001 : 100, exportAll ? 0 : (Math.max(1, Math.min(100000, Number.parseInt(query.get('trang') ?? '',10) || 1)) - 1)*100]);
   check(!exportAll || result.rows.length <= 10000, 'Hãy thu hẹp khoảng thời gian để xuất tối đa 10.000 dòng.');
   return result.rows;
@@ -65,33 +68,63 @@ export async function financeHistory(id: string,revenue: boolean) {
   return rows;
 }
 
+export async function expenseOverview() {
+  return (await database().query<Record<string,string|null>>(`SELECT
+    count(*)::text AS count,sum(amount)::text AS total,
+    sum(amount) FILTER(WHERE kind='investment')::text AS investment,
+    sum(amount) FILTER(WHERE kind='operating')::text AS operating,
+    sum(amount) FILTER(WHERE payer='Kiệt')::text AS owner,
+    sum(amount) FILTER(WHERE payer='Ba')::text AS father,
+    sum(amount) FILTER(WHERE payer='Quỳnh')::text AS quynh
+    FROM finance_entries WHERE kind IN ('investment','operating') AND voided_at IS NULL`)).rows[0];
+}
+
+export async function voidExpense(actor:Account,value:unknown) {
+  const data=record(value);
+  const id=integer(data.id,'Mã khoản chi',true);
+  const reason=text(data.reason,'Lý do',300,true);
+  return transaction(async client=>{
+    check(actor.role==='owner','Chỉ chủ dự án được hủy hiệu lực khoản chi.',403);
+    const prior=(await client.query("SELECT * FROM finance_entries WHERE id=$1 AND kind<>'revenue' AND voided_at IS NULL FOR UPDATE",[id])).rows[0];
+    check(prior&&String(prior.version)===String(data.version),'Khoản chi đã thay đổi hoặc đã hủy.',409);
+    const after=(await client.query('UPDATE finance_entries SET voided_at=clock_timestamp(),version=version+1 WHERE id=$1 RETURNING *',[id])).rows[0];
+    await client.query('INSERT INTO finance_audit(entry_id,actor_id,before_data,after_data) VALUES($1,$2,$3,$4)',[id,actor.id,prior,{...after,reason}]);
+    return {message:'Đã hủy hiệu lực khoản chi và giữ lịch sử.'};
+  });
+}
+
 export async function changeFinance(actor: Account, value: unknown) {
   const data = record(value);
   const { kind } = data;
   check(kind === 'investment' || kind === 'operating' || kind === 'revenue', 'Loại dữ liệu không hợp lệ.');
   const revenue = kind === 'revenue';
-  const date = day(data.date);
+  const date = !revenue&&!data.date?null:day(data.date);
+  const split=revenue&&(Boolean(data.cash)||Boolean(data.transfer));
+  const total=revenue&&!split?integer(data.amount,'Tổng doanh thu'):null;
   const fields = [
-    kind, date, revenue ? null : integer(data.amount, 'Số tiền'),
-    revenue ? integer(data.cash,'Tiền mặt') : null, revenue ? integer(data.transfer,'Chuyển khoản') : null,
+    kind, date, revenue ? total : integer(data.amount, 'Số tiền'),
+    split ? integer(data.cash,'Tiền mặt') : null, split ? integer(data.transfer,'Chuyển khoản') : null,
     revenue ? null : text(data.description, 'Nội dung',500,true),
     revenue ? null : text(data.category,'Hạng mục',100,true),
     revenue ? null : text(data.payer,'Người chi',100,true),
+    text(data.note,'Ghi chú',500)||null,
   ];
   const id = data.id ? integer(data.id,'Mã bản ghi',true) : null;
   return transaction(async client => {
     const access = await readAccess(client, actor);
     need(access, revenue ? 'revenueRead' : 'expenseRead');
     need(access, revenue ? 'revenueWrite' : 'expenseWrite');
-    const columns = 'id,kind,entry_date::text,amount,cash,transfer,description,category,payer,version';
-    const prior = id ? (await client.query<FinanceRow>(`SELECT ${columns} FROM finance_entries WHERE id=$1 FOR UPDATE`,[id])).rows[0] : null;
+    const columns = 'id,kind,entry_date::text,amount,cash,transfer,description,category,payer,note,version';
+    const prior = id ? (await client.query<FinanceRow>(`SELECT ${columns} FROM finance_entries WHERE id=$1 AND voided_at IS NULL FOR UPDATE`,[id])).rows[0] : null;
     if (id) {
       check(prior && (prior.kind === 'revenue') === revenue, 'Không tìm thấy bản ghi.',404);
       check(String(prior.version) === String(data.version), 'Bản ghi đã thay đổi. Hãy tải lại trang.',409);
+      if(split&&prior.amount!==null) check(BigInt(fields[3]!)+BigInt(fields[4]!)===BigInt(prior.amount),
+        'Tổng tiền mặt và chuyển khoản phải bằng tổng doanh thu đã ghi.',409);
     }
     const sql = id
-      ? `UPDATE finance_entries SET kind=$1,entry_date=$2,amount=$3,cash=$4,transfer=$5,description=$6,category=$7,payer=$8,version=version+1 WHERE id=$9 RETURNING ${columns}`
-      : `INSERT INTO finance_entries(kind,entry_date,amount,cash,transfer,description,category,payer) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${columns}`;
+      ? `UPDATE finance_entries SET kind=$1,entry_date=$2,amount=$3,cash=$4,transfer=$5,description=$6,category=$7,payer=$8,note=$9,version=version+1 WHERE id=$10 RETURNING ${columns}`
+      : `INSERT INTO finance_entries(kind,entry_date,amount,cash,transfer,description,category,payer,note) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`;
     const after = (await client.query<FinanceRow>(sql,id ? [...fields,id] : fields)).rows[0];
     await client.query('INSERT INTO finance_audit(entry_id,actor_id,before_data,after_data) VALUES($1,$2,$3,$4)', [after.id,actor.id,prior,after]);
     return after;

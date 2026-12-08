@@ -87,3 +87,7 @@ Lô danh mục v3 đã được kiểm tra đủ 34 mã trên cơ sở dữ li�
 ## Vận hành theo kỳ kiểm kê
 
 Kiểm kê định kỳ là luồng chính cho số hàng bán. Số bán suy ra và tồn cuối được ghi đồng thời, có đối chiếu giao dịch bán nhập thủ công, nhiều đợt nhập và các điều chỉnh đã duyệt. Báo cáo theo kỳ giữ riêng số bán chưa có ngày giờ và bảo toàn lịch sử. Công thức tài chính 1.0 tiếp tục áp dụng.
+
+## Báo cáo và giao diện vận hành
+
+Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. Doanh thu có thể lưu tổng ngày khi chưa biết phương thức thanh toán. Doanh thu theo kỳ và theo ngày có đối soát, chủ dự án xác nhận nguồn nếu chênh lệch. Chi phí đầu tư có thể lưu ngày chưa xác định và chỉ tính vào lũy kế toàn bộ. Website dùng giao diện sáng và logo gốc do Kiệt cung cấp. Địa chỉ vận hành tiếp tục là localhost cổng 3110.

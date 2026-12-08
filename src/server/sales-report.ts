@@ -8,9 +8,9 @@ type Amount = string|null;
 export type SalesLine = {sku:string;name:string;sold:string;revenue:Amount;cost:Amount;gross:Amount};
 type ManualLine = SalesLine & {id:string;product_id:string;code:string;actor:string;start:Date;end:Date|null;canceled:boolean};
 type ArchiveLine = SalesLine & {id:string;start?:string;manualSaleIds?:string[]};
-type Archive = {code:string;actor:string;stamp:Date|null;date:string|null;recorded:Date;snapshot:{title?:string;items:ArchiveLine[]}};
+type Archive = {code:string;actor:string;stamp:Date|null;date:string|null;recorded:Date;snapshot:{title?:string;openingBefore?:string;items:ArchiveLine[]}};
 export type SalesRow = {id:string;code:string;source:'inventory'|'manual';period:string;inspection:string|null;actor:string;canceled:boolean;lines:SalesLine[];
-  sold:string;revenue:Amount;cost:Amount;gross:Amount};
+  startsOn:string|null;endsOn:string|null;sold:string;revenue:Amount;cost:Amount;gross:Amount};
 
 function amounts(lines:SalesLine[]) {
   const sum=(key:'sold'|'revenue'|'cost'|'gross')=>lines.length&&lines.every(l=>l[key]!==null)
@@ -82,10 +82,12 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   };
   for(const a of archives) {
     const day=a.stamp?localStockDay(a.stamp.toISOString()):a.date;
+    const first=a.snapshot.openingBefore??a.snapshot.items.flatMap(l=>l.start?[l.start]:[]).sort()[0];
     const lines=a.snapshot.items.filter(l=>BigInt(l.sold)>0n).map(l=>({sku:l.sku,name:l.name,sold:l.sold,revenue:l.revenue,
       cost:financial?l.cost:null,gross:financial?l.gross:null}));
     add({id:'count:'+a.code,code:a.code,source:'inventory',period:a.snapshot.title??a.code,
-      inspection:a.stamp?eventLabel(a.stamp):day?dateLabel(day)+' · Giờ chưa xác định':null,actor:a.actor,canceled:false,lines},
+      inspection:a.stamp?eventLabel(a.stamp):day?dateLabel(day)+' · Giờ chưa xác định':null,actor:a.actor,canceled:false,lines,
+      startsOn:first?localStockDay(first):null,endsOn:day},
       a.stamp?.valueOf()??(day?Date.parse(day):a.recorded.valueOf()),day);
   }
   const grouped=new Map<string,ManualLine[]>();
@@ -97,7 +99,8 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   for(const [id,lines] of grouped) {
     const [l]=lines;
     add({id:'manual:'+id,code:l.code,source:'manual',period:eventLabel(l.start)+(l.end?' – '+eventLabel(l.end):''),
-      inspection:null,actor:l.actor,canceled:l.canceled,lines:lines.map(x=>({sku:x.sku,name:x.name,sold:x.sold,revenue:x.revenue,
+      inspection:null,actor:l.actor,canceled:l.canceled,startsOn:localStockDay(l.start.toISOString()),
+      endsOn:localStockDay(l.end?new Date(+l.end-1).toISOString():l.start.toISOString()),lines:lines.map(x=>({sku:x.sku,name:x.name,sold:x.sold,revenue:x.revenue,
         cost:x.cost,gross:x.revenue===null||x.cost===null?null:String(BigInt(x.revenue)-BigInt(x.cost))}))},
       l.start.valueOf(),null,l.start.toISOString(),l.end?.toISOString());
   }

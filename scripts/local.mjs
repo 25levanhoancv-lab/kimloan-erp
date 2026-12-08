@@ -8,6 +8,9 @@ import { applyPhase2 } from './migration-phase-2.mjs';
 import { applyIntegration } from './migration-integration.mjs';
 import { applyFinance } from './migration-finance.mjs';
 import { applyAccounts } from './migration-accounts.mjs';
+import { applyPeriodRevenue } from './migration-period-revenue.mjs';
+import { applyDailyRevenue } from './migration-daily-revenue.mjs';
+import { applyUndatedExpenses } from './migration-undated-expenses.mjs';
 
 const port = Number(process.env.KIMLOAN_DB_PORT ?? '55435');
 const directory = resolve('private-data/postgresql');
@@ -142,6 +145,9 @@ async function setup() {
     await applyIntegration(db);
     await applyFinance(db);
     await applyAccounts(db);
+    await applyPeriodRevenue(db);
+    await applyDailyRevenue(db);
+    await applyUndatedExpenses(db);
     await db.query('COMMIT');
     console.log('PostgreSQL cục bộ sẵn sàng tại 127.0.0.1:' + port);
   } catch (error) {

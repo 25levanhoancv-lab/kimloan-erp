@@ -135,3 +135,9 @@
 - Đưa kỳ gần nhất và các chỉ số lên đầu tab Kiểm kê. Bổ sung lựa chọn lịch sử, bảng chi tiết theo thứ tự số tự nhiên và xuất Excel riêng từng kỳ.
 - Dùng lại dữ liệu kỳ đã chốt. Hiển thị riêng điều chỉnh tăng và giảm, giá trị tồn có căn cứ và ngày giờ theo dữ liệu xác nhận.
 - Chuyển biểu mẫu nhập tồn sang nút Tạo kỳ. Dữ liệu đã chốt tiếp tục được bảo toàn.
+
+### Doanh thu, chi phí, lợi nhuận và nhận diện
+
+- Hỗ trợ tổng doanh thu ngày chưa phân loại thanh toán. Đối soát doanh thu ngày với tổng kỳ và ghi lịch sử chọn nguồn. Cập nhật công thức lợi nhuận theo chỉ thị của Kiệt.
+- Hỗ trợ chi phí chưa xác định ngày, tham chiếu duy nhất, lọc và xuất Excel. Cập nhật số liệu đã duyệt trong giao dịch, kiểm tra chạy lại và giữ kho nguyên vẹn.
+- Cập nhật giao diện sáng, menu, Tổng quan và logo từ nguồn đã xác nhận. Địa chỉ cục bộ được giữ theo quyết định của chủ dự án.

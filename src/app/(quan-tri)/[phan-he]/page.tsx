@@ -34,7 +34,7 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
     const access=await transaction(client=>readAccess(client,account));
     if (!access(revenue?'revenueRead':'expenseRead')) forbidden();
     return <><div className="page-title"><h1>{sections[section]}</h1></div>
-      <FinancePanel revenue={revenue} canWrite={access(revenue?'revenueWrite':'expenseWrite')} canExport={access('excelOut')}/>
+      <FinancePanel revenue={revenue} canWrite={access(revenue?'revenueWrite':'expenseWrite')} canExport={access('excelOut')} owner={account.role==='owner'}/>
     </>;
   }
   if (!Object.hasOwn(sections, section)) notFound();

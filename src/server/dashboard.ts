@@ -6,9 +6,9 @@ export async function dashboardMetrics() {
   const [series, products, totals] = await Promise.all([
     db.query<{day:string; revenue:string|null; expense:string|null}>(`
       SELECT entry_date::text AS day,
-        sum(cash::numeric+transfer) FILTER(WHERE kind='revenue')::text AS revenue,
+        sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE kind='revenue')::text AS revenue,
         sum(amount) FILTER(WHERE kind<>'revenue')::text AS expense
-      FROM finance_entries GROUP BY entry_date ORDER BY entry_date DESC LIMIT 14
+      FROM finance_entries WHERE entry_date IS NOT NULL AND voided_at IS NULL GROUP BY entry_date ORDER BY entry_date DESC LIMIT 14
     `),
     db.query<{sku:string; name:string; sold:string}>(`
       WITH sales AS (
@@ -25,9 +25,9 @@ export async function dashboardMetrics() {
     `),
     db.query<{revenue:string|null; expense:string|null; receipt:string|null; received:string|null; sold:string|null; net:string|null}>(`
       WITH money AS (
-        SELECT sum(cash::numeric+transfer) FILTER(WHERE kind='revenue') AS revenue,
+        SELECT sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE kind='revenue') AS revenue,
           sum(amount) FILTER(WHERE kind<>'revenue') AS expense,
-          count(DISTINCT kind) FILTER(WHERE kind<>'revenue')=2 AS complete_expenses FROM finance_entries
+          count(DISTINCT kind) FILTER(WHERE kind<>'revenue')=2 AS complete_expenses FROM finance_entries WHERE voided_at IS NULL
       ), stock AS (
         SELECT sum(l.quantity) FILTER(WHERE d.kind='receipt') AS received,
           sum(l.quantity) FILTER(WHERE d.kind IN ('sale_day','sale_period')) AS sold,

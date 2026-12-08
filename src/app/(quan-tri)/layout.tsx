@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { LogOut, ShoppingBag } from 'lucide-react';
+import Image from 'next/image';
+import { LogOut } from 'lucide-react';
 import { requireUser } from '../../server/auth';
 import { logoutAction } from '../actions';
 import { Navigation } from '../ui';
@@ -8,7 +9,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireUser();
   return <div className="shell">
     <aside className="sidebar">
-      <Link className="brand" href="/"><span className="brand-mark"><ShoppingBag size={21}/></span><span>KIM LOAN ERP<small>Chi nhánh Túy Loan</small></span></Link>
+      <Link className="brand" href="/"><Image src="/kim-loan-logo.png" width={38} height={38} alt="" unoptimized/>
+        <span>THỜI TRANG KIM LOAN<small>KIM LOAN ERP · Túy Loan</small></span></Link>
       <Navigation/>
     </aside>
     <div className="workspace">

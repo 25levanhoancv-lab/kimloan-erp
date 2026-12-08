@@ -7,12 +7,21 @@ import { transaction } from '../../server/stock-ledger';
 import { dashboardMetrics } from '../../server/dashboard';
 import { money } from '../format';
 import { stockTotal } from '../../lib/stock-total';
+import { profitReport } from '../../server/profit-report';
+import { periods } from '../../server/stock-period';
+import { listDocuments } from '../../server/stock-read';
 
-export default async function Dashboard() {
+export default async function Dashboard({searchParams}:{searchParams:Promise<{tu?:string;den?:string;ky?:string}>}) {
   const account = await requireUser();
   const result = account.role === 'owner' ? await listProducts('', 1) : null;
   const metrics = account.role === 'owner' ? await dashboardMetrics() : null;
   const stock = metrics ? await transaction(client=>inventory(client,()=>true,'',1)) : null;
+  const {tu,den,ky}=await searchParams;
+  const valid=(day?:string)=>!day||/^[1-9]\d{3}-\d{2}-\d{2}$/.test(day)&&new Date(day+'T00:00Z').toJSON()?.slice(0,10)===day;
+  const filterValid=valid(tu)&&valid(den)&&(!tu||!den||tu<=den);
+  const history=metrics?await transaction(async client=>({checks:(await periods(client,account)).slice(0,5),
+    receipts:(await listDocuments(client,()=>true,'receipts',{search:'',from:null,to:null,page:1})).items.slice(0,5)})):null;
+  const profit=metrics?await profitReport(filterValid?tu:undefined,filterValid?den:undefined,ky):null;
   const total = stock ? stockTotal(stock.summary,stock.total) : null;
   const peak = metrics?.series.reduce((max,day)=>Math.max(max,Number(day.revenue??0),Number(day.expense??0)),1) ?? 1;
   const business = process.env.KIMLOAN_DB_NAME === 'kimloan_business_tuy_loan';
@@ -26,10 +35,19 @@ export default async function Dashboard() {
       <Link className="panel dashboard-card" href="/cai-dat"><span className="feature-icon"><ListChecks size={21}/></span><h2>Quyền truy cập</h2><span className="muted">Xem vai trò hiện tại</span></Link>
     </div>
     {metrics && <>
+      {profit&&<section className="panel history"><form className="product-search">
+        <label>Kỳ kiểm kê <select name="ky" defaultValue={ky??''}><option value="">Theo khoảng ngày hoặc lũy kế</option>
+          {profit.options.map(o=><option key={o.id} value={o.id.slice(6)}>{o.title}</option>)}</select></label>
+        <label>Từ ngày <input name="tu" type="date" defaultValue={tu}/></label>
+        <label>Đến ngày <input name="den" type="date" defaultValue={den}/></label>
+        <button className="button secondary">Lọc chỉ số tài chính</button><Link href="/" className="button">Lũy kế toàn bộ</Link>
+      </form><p className="muted">{profit.scopeLabel} · Kho và mã bán chạy hiển thị lũy kế.</p></section>}
       <section className="dashboard-grid history" aria-label="Chỉ số kinh doanh">
         {[
-          ['Doanh thu',metrics.totals.revenue,true],['Chi phí đã ghi',metrics.totals.expense,true],
-          ['Lợi nhuận ròng',metrics.totals.net,true],['Số lượng nhập',metrics.totals.received,false],
+          ['Doanh thu thực tế',profit?.revenue??null,true],['Doanh thu lý thuyết',profit?.sale??null,true],
+          ['Lợi nhuận gộp thực tế',profit?.actual??null,true],['Khuyến mãi và mất hàng',profit?.gap??null,true],
+          ['Chi phí đã ghi',profit?.expenses??null,true],
+          ['Lợi nhuận ròng',profit?.net??null,true],['Số lượng nhập',metrics.totals.received,false],
           ['Số lượng bán',metrics.totals.sold,false],
           [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
         ].map(([title,value,inVnd])=><div className="panel dashboard-card" key={String(title)}>
@@ -39,6 +57,23 @@ export default async function Dashboard() {
           <strong>{total.quantity===null?'Chưa xác định':BigInt(total.quantity).toLocaleString('vi-VN')}</strong>
           {total.warning&&<small className="muted">{total.warning}</small>}</div>}
       </section>
+      {profit?.conflictingRevenue&&<p className="notice">Doanh thu lũy kế chờ đối soát giữa số theo ngày và số đã chốt theo kỳ.</p>}
+      {profit&&<section className="dashboard-grid history">
+        <article className="panel"><h2>Phân tích lợi nhuận</h2>
+          {[['Lãi gộp lý thuyết',profit.gross],['Lãi gộp thực tế',profit.actual],['Lãi ròng',profit.net]].map(([name,value])=>
+            <p key={name}>{name} · {value===null?'Chưa xác định':money(value)}</p>)}<Link className="text-link" href="/loi-nhuan">Xem biểu đồ lợi nhuận</Link>
+        </article>
+        <article className="panel"><h2>Cơ cấu chi phí</h2>
+          {[['Đầu tư ban đầu',profit.investment],['Hoạt động',profit.operating]].map(([name,value])=><p key={name}>{name} · {value===null?'Chưa xác định':money(value)}
+            {value!==null&&profit.expenses!==null&&Number(profit.expenses)>0&&<meter aria-label={name??''} className="daily-meter"
+              min={0} max={Number(profit.expenses)} value={Number(value)}/>}</p>)}
+        </article>
+        <article className="panel"><h2>Phiếu nhập gần nhất</h2>
+          {history?.receipts.map(row=><p key={row.id}>{row.code} · {new Date(row.starts_at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>)}
+          <h2>Kỳ kiểm kê gần nhất</h2>{history?.checks.map(row=><p key={row.ref}>{row.snapshot.title??row.code}</p>)}
+          <Link className="text-link" href="/hang-ton">Mở phân hệ kho</Link>
+        </article>
+      </section>}
       <section className="panel history">
         <h2>Sản phẩm bán chạy theo số lượng</h2>
         {metrics.products.length ? <ol>{metrics.products.map(p=><li key={p.sku}>{p.sku} · {p.name} · {p.sold}</li>)}</ol> : <p>Chưa có số bán.</p>}
