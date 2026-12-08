@@ -8,6 +8,8 @@ import { category, parseExcel, periodTemplate, processExcel, readPeriodExcel, te
 import { closePeriod, periods } from '../../../server/stock-period';
 import { dateUntimed } from '../../../server/stock-period-unknown';
 import { skuOrder } from '../../../server/sku-order';
+import { stockTotal } from '../../../lib/stock-total';
+import { salesReport } from '../../../server/sales-report';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,14 +51,27 @@ async function exportData(client: PoolClient, access: Access, query: URLSearchPa
   const f = filters(query);
   if (view === 'inventory') {
     const result = await inventory(client, access, f.search, 1, true);
-    return xlsx(['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại','Giá trị tồn'], result.items.map(row =>
-      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity,row.inventoryValue??'Chưa xác định']), 'KIMLOAN-ton-kho');
+    const total=stockTotal(result.summary,result.total);
+    const rows=result.items.map(row=>
+      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity??'Chưa xác định',row.inventoryValue??'Chưa xác định']);
+    rows.push([null,total.title,null,result.summary.received,result.summary.sold,null,null,total.quantity??'Chưa xác định',result.summary.inventoryValue]);
+    if(total.warning) rows.push([null,total.warning]);
+    return xlsx(['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại','Giá trị tồn'],rows,'KIMLOAN-ton-kho');
+  }
+  if(view==='sales') {
+    const report=await salesReport(client,access,query,true);
+    const headings=['Mã chứng từ','Nguồn','Kỳ bán hàng','Ngày kiểm kê','Mã hàng','Tên sản phẩm','Số lượng','Doanh thu lý thuyết','Giá vốn','Lợi nhuận gộp','Người ghi nhận','Trạng thái'];
+    const rows=report.items.flatMap(d=>(d.lines.length?d.lines:[{sku:'',name:'',sold:'0',revenue:null,cost:null,gross:null}]).map(l=>
+      [d.code,d.source==='inventory'?'Kiểm kê':'Nhập thủ công',d.period,d.inspection,l.sku,l.name,l.sold,
+        l.revenue??'Chưa xác định',l.cost??'Chưa xác định',l.gross??'Chưa xác định',d.actor,d.canceled?'Đã hủy':'Có hiệu lực']));
+    check(rows.length<=10000,'Hãy thu hẹp bộ lọc để xuất tối đa 10.000 dòng.');
+    rows.push(['Tổng có hiệu lực',null,null,null,null,null,report.summary.sold,report.summary.revenue,report.summary.cost,report.summary.gross]);
+    return xlsx(headings,rows,'KIMLOAN-hang-da-ban');
   }
   const result = await listDocuments(client, access, view, { ...f, exportAll: true });
   const rows: (string | null)[][] = [];
   const heading = ['Chứng từ','Loại','Bắt đầu','Kết thúc','Mã hàng','Sản phẩm','Số lượng','Tình trạng','Người nhập','Ghi chú'];
   if (view === 'counts') heading.push('Tồn hệ thống','Chênh lệch','Nguyên nhân','Người đề nghị','Người duyệt','Tự duyệt');
-  if (view === 'sales') heading.push('Tổng khai theo kỳ','Giá vốn');
   if (result.showPrice) heading.push('Đơn giá (VNĐ)','Thành tiền (VNĐ)');
   for (const row of result.items) {
     const detail = await documentDetail(client, access, row.id);
@@ -67,7 +82,6 @@ async function exportData(client: PoolClient, access: Access, query: URLSearchPa
       if (view === 'counts') values.push(
         line.system_quantity, String(BigInt(line.quantity) - BigInt(line.system_quantity)), line.adjustment_reason ?? line.reason,
         line.requested_name, line.approved_name, line.self_approved ? 'Có' : null);
-      if (view === 'sales') values.push(line.entered_total, 'Chưa xác định');
       if (result.showPrice) values.push(line.unit_price,line.amount);
       rows.push(values);
       check(rows.length <= 10000, 'Hãy thu hẹp bộ lọc để xuất tối đa 10.000 dòng.');
@@ -86,6 +100,7 @@ export async function GET(request: Request) {
         case 'access':
           return json({ owner: actor.role === 'owner', allowed: Object.keys(permissions).filter(key => access(key as Permission)) });
         case 'periods': return json(await periods(client,actor));
+        case 'sales-report': return json(await salesReport(client,access,query));
         case 'period-template':
           check(actor.role==='owner','Chỉ chủ dự án được lập kỳ kiểm kê.',403);
           return periodTemplate();

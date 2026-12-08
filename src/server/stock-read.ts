@@ -94,6 +94,7 @@ export async function inventory(client: PoolClient, access: Access, search: stri
     if (item.quantity != null) summary.quantity += BigInt(item.quantity);
   }
   const complete = rows.length > 0 && rows.every(item => item.quantity != null);
+  const unknownSkus=rows.filter(item=>item.quantity===null).map(item=>item.sku);
   const valued=rows.filter(item=>item.inventoryValue!==null);
   const inventoryValue=valued.length?String(valued.reduce((sum,item)=>sum+BigInt(item.inventoryValue!),0n)):null;
   const clock = (await client.query('SELECT opened_at,version FROM warehouse_clock')).rows[0] ?? null;
@@ -104,7 +105,7 @@ export async function inventory(client: PoolClient, access: Access, search: stri
   return {
     clock,historicalOpening,valuationVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
-      knownQuantity: String(summary.quantity), unknownCount: rows.filter(item=>item.quantity===null).length,
+      knownQuantity: String(summary.quantity), unknownCount: unknownSkus.length,unknownSkus,
       quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length },
   };
 }

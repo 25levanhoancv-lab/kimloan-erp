@@ -16,7 +16,7 @@ export type Detail = { document: Doc; lines: DocLine[]; showPrice: boolean;
 export type Page<T> = { items: T[]; total: number; page: number };
 export type Inventory = Page<Item> & { clock: { opened_at: string; version: number } | null;
   historicalOpening:{before_day:string}|null;valuationVisible:boolean;
-  summary: Omit<Item,'id'|'sku'|'name'|'opening'> & {knownQuantity:string;unknownCount:number;unknownValueCount:number} };
+  summary: Omit<Item,'id'|'sku'|'name'|'opening'> & {knownQuantity:string;unknownCount:number;unknownSkus:string[];unknownValueCount:number} };
 
 export async function stockApi<T>(query: Record<string, string> = {}, payload?: object | FormData) {
   const response = await fetch('/api/kho?' + new URLSearchParams(query), {

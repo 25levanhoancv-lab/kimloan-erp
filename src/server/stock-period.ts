@@ -95,7 +95,7 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
       check(stockSummary(base,updated.filter(m=>(m.end??m.start)<=cutoff))?.quantity===String(actual),
         'Không đối soát được tồn kho của '+p.sku+'.',409);
     }
-    items.push({...p,start,initial:String(initial),received:String(received),adjustment:String(adj),available:String(available),
+    items.push({...p,start,manualSaleIds:saleIds,initial:String(initial),received:String(received),adjustment:String(adj),available:String(available),
       actual:String(actual),sold:String(sold),manual:String(manual),additional:String(additional),buy,cost,revenue,gross,receipts,
       ledgerHash:checksum(ledger)});
   }

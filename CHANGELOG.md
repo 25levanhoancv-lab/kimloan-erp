@@ -123,3 +123,9 @@
 - Tính giá trị tồn từ phiếu nhập còn hiệu lực, hiển thị theo mã và tổng trên kho, danh mục chi tiết và Tổng quan. Mã có giá nhập không thống nhất hoặc thiếu căn cứ tiếp tục chưa xác định.
 - Sắp xếp mã theo thứ tự số tự nhiên. Lưu ngày kiểm kê đã xác nhận riêng với giờ. Hiển thị tồn đầu lịch sử theo mốc trước phiếu nhập.
 - Kiểm thử trên bản phục hồi với giá danh mục thay đổi, phiếu nhập có giá khác và phiếu đã hủy. Đối soát từng mã và xác nhận sổ nhập, bán, tồn giữ nguyên.
+
+### Đồng bộ báo cáo hàng bán và tồn kho
+
+- Tổng kho hiển thị phần đã xác định và liệt kê các mã còn thiếu số tồn. Tổng quan, kho và báo cáo Excel sử dụng cùng tóm tắt.
+- Tab Hàng đã bán đọc kỳ kiểm kê đã chốt và chứng từ thủ công còn ngoài số liệu đã đối soát. Phần bán đã gộp vào kỳ chỉ hiển thị một lần. Báo cáo không tạo thêm biến động kho và tách riêng doanh thu lý thuyết.
+- Kiểm thử đối chiếu cơ sở dữ liệu kinh doanh và thử trên dữ liệu QA với hai lần nhập, bán thủ công, chốt bổ sung, lọc kỳ và thay đổi số mã đã xác định tồn.

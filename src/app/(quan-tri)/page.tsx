@@ -6,12 +6,14 @@ import { inventory } from '../../server/stock-read';
 import { transaction } from '../../server/stock-ledger';
 import { dashboardMetrics } from '../../server/dashboard';
 import { money } from '../format';
+import { stockTotal } from '../../lib/stock-total';
 
 export default async function Dashboard() {
   const account = await requireUser();
   const result = account.role === 'owner' ? await listProducts('', 1) : null;
   const metrics = account.role === 'owner' ? await dashboardMetrics() : null;
   const stock = metrics ? await transaction(client=>inventory(client,()=>true,'',1)) : null;
+  const total = stock ? stockTotal(stock.summary,stock.total) : null;
   const peak = metrics?.series.reduce((max,day)=>Math.max(max,Number(day.revenue??0),Number(day.expense??0)),1) ?? 1;
   const business = process.env.KIMLOAN_DB_NAME === 'kimloan_business_tuy_loan';
   return <>
@@ -28,11 +30,14 @@ export default async function Dashboard() {
         {[
           ['Doanh thu',metrics.totals.revenue,true],['Chi phí đã ghi',metrics.totals.expense,true],
           ['Lợi nhuận ròng',metrics.totals.net,true],['Số lượng nhập',metrics.totals.received,false],
-          ['Số lượng bán',metrics.totals.sold,false],['Số lượng tồn',stock?.summary.quantity??null,false],
+          ['Số lượng bán',metrics.totals.sold,false],
           [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
         ].map(([title,value,inVnd])=><div className="panel dashboard-card" key={String(title)}>
           <h2>{title}</h2><strong>{typeof value !== 'string' ? 'Chưa xác định' : inVnd ? money(value) : BigInt(value).toLocaleString('vi-VN')}</strong>
         </div>)}
+        {total&&<div className="panel dashboard-card"><h2>{total.title}</h2>
+          <strong>{total.quantity===null?'Chưa xác định':BigInt(total.quantity).toLocaleString('vi-VN')}</strong>
+          {total.warning&&<small className="muted">{total.warning}</small>}</div>}
       </section>
       <section className="panel history">
         <h2>Sản phẩm bán chạy theo số lượng</h2>

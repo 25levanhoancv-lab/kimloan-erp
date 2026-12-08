@@ -5,6 +5,8 @@ import { ArrowDownToLine, Boxes, ClipboardList, PackagePlus, Plus, Search, Sheet
 import { EntryForm } from './entry-form';
 import { ExcelPanel } from './excel-panel';
 import { PeriodPanel } from './period-panel';
+import { SalesPanel } from './sales-panel';
+import { stockTotal } from '../../../lib/stock-total';
 import { at, download, fmt, kindNames, money, stockApi, titles, type Access, type Detail, type Doc, type Inventory, type Item, type Page, type View } from './stock-browser';
 
 const tabs = [
@@ -52,7 +54,7 @@ export function Warehouse() {
   }, []);
   useEffect(() => {
     let current = true;
-    if (!mayRead) return;
+    if (!mayRead || view==='sales') return;
     setBusy(true);
     stockApi<Inventory | (Page<Doc> & { showPrice: boolean })>({ view, ...filter, page: String(page) })
       .then(data => { if (current) setResult(data); })
@@ -90,12 +92,13 @@ export function Warehouse() {
     finally { setSaving(false); }
   }
   const overview = view === 'inventory' && result && 'summary' in result ? result : null;
+  const total = overview ? stockTotal(overview.summary,overview.total) : null;
   const docs = result && 'showPrice' in result ? result : null;
 
   return <>
     <div className="page-title"><div><h1>Hàng tồn &amp; đã bán</h1><p className="muted">Chi nhánh Túy Loan</p></div>
       <div className="actions">{can('excelIn') && <button className="button secondary" type="button" onClick={() => setExcel(!excel)}><Sheet size={17}/>{excel ? 'Đóng Excel' : 'Nhập Excel'}</button>}
-        {can('excelOut') && mayRead && <button className="button secondary" type="button" onClick={() => void download({ op: 'export', view, ...filter }).catch(error => setIssue(error.message))}><ArrowDownToLine size={17}/>Xuất Excel</button>}</div>
+        {can('excelOut') && mayRead && view!=='sales' && <button className="button secondary" type="button" onClick={() => void download({ op: 'export', view, ...filter }).catch(error => setIssue(error.message))}><ArrowDownToLine size={17}/>Xuất Excel</button>}</div>
     </div>
     <nav className="stock-tabs" aria-label="Phân hệ kho">
       {tabs.map(({ key, Icon }) => <button key={key} type="button" aria-current={view === key ? 'page' : undefined} onClick={() => select(key)}><Icon size={18}/>{titles[key]}</button>)}
@@ -104,15 +107,17 @@ export function Warehouse() {
     {issue && <p className="notice error stock-issue" role="alert">{issue}</p>}
     {excel && access && <ExcelPanel access={access} onSaved={saved}/>}
     {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved}/>}
+    {view==='sales'&&mayRead&&<SalesPanel revision={revision} canExport={can('excelOut')} onManual={id=>void show(id)}/>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
     {overview && <div className="stock-summary">
       {([
         ['Đã nhập', overview.summary.received], ['Đã bán', overview.summary.sold],
-        ['Tồn hiện tại', overview.summary.quantity], ['Điều chỉnh tăng / giảm', fmt(overview.summary.up) + ' / ' + fmt(overview.summary.down)],
-      ] as const).map(([label, value], index) => <div className="panel" key={label}><span>{label}</span><strong>{index === 3 ? value : fmt(value)}</strong></div>)}
+        [total!.title, total!.quantity], ['Điều chỉnh tăng / giảm', fmt(overview.summary.up) + ' / ' + fmt(overview.summary.down)],
+      ] as const).map(([label, value], index) => <div className="panel" key={label}><span>{label}</span><strong>{index === 3 ? value : fmt(value)}</strong>
+        {index===2&&total?.warning&&<small className="muted">{total.warning}</small>}</div>)}
     </div>}
     {access && (mayRead || mayCreate) && <div className="stock-toolbar">
-      {mayRead && <form className="search" onSubmit={event => { event.preventDefault(); setPage(1); setFilter({ ...input }); }}>
+      {mayRead && view!=='sales' && <form className="search" onSubmit={event => { event.preventDefault(); setPage(1); setFilter({ ...input }); }}>
         <input aria-label="Tìm mã hoặc tên" placeholder="Tìm mã, tên hoặc chứng từ" maxLength={160} value={input.q} onChange={e => setInput({ ...input, q: e.target.value })}/>
         {view !== 'inventory' && <><label className="stock-date">Từ ngày<input type="date" value={input.from} onChange={e => setInput({ ...input, from: e.target.value })}/></label>
           <label className="stock-date">Đến ngày<input type="date" value={input.to} onChange={e => setInput({ ...input, to: e.target.value })}/></label></>}
@@ -138,8 +143,7 @@ export function Warehouse() {
     {overview && <section className="panel table-panel">
       <p className="stock-table-meta">{overview.historicalOpening
         ? 'Tồn đầu lịch sử trước đợt nhập ngày '+overview.historicalOpening.before_day.split('-').reverse().join('/')+' · Giờ chưa xác định'
-        : overview.clock?'Mốc tồn đầu: '+at(overview.clock.opened_at):'Ngày giờ tồn đầu chưa xác định.'}
-        {overview.summary.unknownCount>0&&<> · Tồn đã xác định {fmt(overview.summary.knownQuantity)} · {overview.summary.unknownCount} mã chưa xác định</>}</p>
+        : overview.clock?'Mốc tồn đầu: '+at(overview.clock.opened_at):'Ngày giờ tồn đầu chưa xác định.'}</p>
       {overview.valuationVisible&&<p className="stock-table-meta">
         <strong>{overview.summary.unknownValueCount>0?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn'}</strong>
         {' · '+money(overview.summary.inventoryValue)}

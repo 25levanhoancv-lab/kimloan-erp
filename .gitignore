@@ -10,6 +10,7 @@ node_modules/
 .next-finance/
 .next-period/
 .next-valuation/
+.next-sales/
 *.tsbuildinfo
 dist/
 coverage/
