@@ -10,7 +10,7 @@ export function database() {
     host: '127.0.0.1',
     port: Number(process.env.KIMLOAN_DB_PORT ?? 55432),
     user: 'kimloan',
-    database: 'kimloan',
+    database: process.env.KIMLOAN_DB_NAME ?? 'kimloan',
     password,
     max: 8,
   });

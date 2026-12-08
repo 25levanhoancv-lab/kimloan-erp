@@ -4,6 +4,7 @@
 /outputs/
 node_modules/
 .next/
+.next-phase2/
 *.tsbuildinfo
 dist/
 coverage/

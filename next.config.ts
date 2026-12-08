@@ -1,9 +1,16 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+  distDir: '.next-phase2',
+  cleanDistDir: false,
   poweredByHeader: false,
   devIndicators: false,
-  experimental: { authInterrupts: true },
+  serverExternalPackages: ['read-excel-file', 'write-excel-file', 'yauzl'],
+  experimental: { authInterrupts: true, webpackBuildWorker: false, cpus: 1 },
+  webpack(config) {
+    config.cache = false;
+    return config;
+  },
 };
 
 export default config;

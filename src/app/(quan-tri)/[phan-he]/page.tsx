@@ -1,6 +1,7 @@
 import { Settings, CircleDashed } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../server/auth';
+import { StockSettings } from '../stock-settings';
 
 const sections: Record<string, string> = {
   'hang-ton': 'Hàng tồn & đã bán',
@@ -19,6 +20,7 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
       <p className="muted">Chi nhánh Túy Loan · Dữ liệu giả lập</p>
       {account.role === 'manager' && <p className="notice">Quyền xem danh mục, bảng giá và chỉnh sửa đang chờ chủ dự án phê duyệt.</p>}
     </section>
+    {account.role === 'owner' && <StockSettings/>}
   </>;
   if (!Object.hasOwn(sections, section)) notFound();
   return <>

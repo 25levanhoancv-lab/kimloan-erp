@@ -64,3 +64,11 @@
 ### Phê duyệt triển khai giai đoạn 2
 
 - Kiệt đã nghiệm thu giai đoạn 1 và cho phép triển khai giai đoạn 2. Đã đối chiếu bản sao lưu PostgreSQL với SHA-256 của lần khôi phục thành công.
+
+### Triển khai và bàn giao giai đoạn 2
+
+- Lưu mốc Git phase-1-accepted và kiểm tra bản sao lưu. Áp dụng migration 002 trên bản phục hồi trước khi mở bản bàn giao cục bộ.
+- Bổ sung tồn đầu, nhập hàng theo đợt có phiên bản và hủy hiệu lực, đối chiếu bán ngày/kỳ, biến động tồn, kiểm kê và điều chỉnh có duyệt.
+- Bổ sung quyền quản lý mặc định hạn chế, nhật ký, bốn mẫu XLSX, nhập nguyên tử có xem trước và xuất theo bộ lọc/quyền.
+- Sửa lỗi Windows tạo thư mục bản dựng, kiểm tra nguồn POST cục bộ, truy vấn hủy đợt nhập và truy vấn ẩn giá của đợt nhiều dòng. Chọn phiên bản thư viện ghi XLSX có kết quả npm audit bằng 0.
+- Tám nhóm kiểm thử giai đoạn 2 và tám nhóm hồi quy đã chạy đạt. Đã phục hồi bản sao dữ liệu giả lập giai đoạn 2 vào cơ sở dữ liệu khác. Kiệt chưa nghiệm thu giai đoạn 2.

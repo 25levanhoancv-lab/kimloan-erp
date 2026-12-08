@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import pg from 'pg';
+import { applyPhase2 } from './migration-phase-2.mjs';
 
-const port = 55432;
+const port = Number(process.env.KIMLOAN_DB_PORT ?? '55435');
 const directory = resolve('private-data/postgresql');
 const bin = resolve('tools/postgresql-18/pgsql/bin');
 const adminPassword = process.env.KIMLOAN_ADMIN_PASSWORD;
@@ -75,7 +76,7 @@ async function setup() {
     await initializeDatabase();
   }
   if (!await existingServer()) {
-    await command('pg_ctl', ['-D', directory, '-l', resolve('private-data/postgresql.log'),
+    await command('pg_ctl', ['-D', directory, '-l', resolve('work/postgresql-start-' + Date.now() + '.log'),
       '-o', '-h 127.0.0.1 -p ' + port, '-w', 'start']);
     if (!await existingServer()) throw new Error('Không tìm thấy cụm PostgreSQL sau khi khởi động.');
   }
@@ -134,6 +135,7 @@ async function setup() {
       ]) await db.query(statement);
       await db.query('INSERT INTO local_migrations VALUES ($1,$2)', [name, checksum]);
     }
+    await applyPhase2(db);
     await db.query('COMMIT');
     console.log('PostgreSQL cục bộ sẵn sàng tại 127.0.0.1:' + port);
   } catch (error) {
@@ -146,9 +148,9 @@ async function setup() {
 
 await setup();
 if (process.argv[2] === 'Run') {
-  if (!existsSync(resolve('.next/BUILD_ID'))) throw new Error('Hãy chạy scripts/local.ps1 Build trước.');
+  if (!existsSync(resolve('.next-phase2/BUILD_ID'))) throw new Error('Hãy chạy scripts/local.ps1 Build trước.');
   const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start',
-    '--hostname', '127.0.0.1', '--port', '3000'], { stdio: 'inherit', env: childEnv, windowsHide: true });
+    '--hostname', '127.0.0.1', '--port', process.env.KIMLOAN_WEB_PORT ?? '3104'], { stdio: 'inherit', env: childEnv, windowsHide: true });
   child.once('error', error => { console.error(error.message); process.exitCode = 1; });
   child.once('exit', code => { process.exitCode = code ?? 1; });
 }

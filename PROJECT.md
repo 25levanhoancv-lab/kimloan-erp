@@ -52,3 +52,11 @@ Các công cụ chạy từ thư mục `tools/` của dự án. Để gọi bằ
 - Kiệt đã xác nhận trực tiếp đăng nhập đúng vai trò Chủ dự án và Tổng quan đúng chi nhánh Túy Loan.
 - Tám nhóm kiểm thử tự động và lần phục hồi PostgreSQL vào cơ sở dữ liệu thử riêng đều đạt. Báo cáo nằm trong outputs/PHASE_1_ACCEPTANCE_REPORT.md.
 - Kiệt đã duyệt báo cáo nghiệm thu. Mốc phiên bản giai đoạn 1 được lưu trước khi lập trình giai đoạn 2.
+
+## Bàn giao giai đoạn 2 ngày 08/12/2026
+
+- Mốc nghiệm thu giai đoạn 1 là phase-1-accepted, commit 07e039f. Bản sao lưu trước migration nằm ngoài Git.
+- Website giai đoạn 2 chạy cục bộ tại http://127.0.0.1:3104/, PostgreSQL tại 127.0.0.1:55435.
+- Phân hệ Hàng tồn & đã bán gồm tồn đầu, lịch sử nhập theo đợt, hàng bán theo ngày/kỳ, tồn kho, kiểm kê, đề nghị và phê duyệt điều chỉnh, Excel, quyền chi tiết và nhật ký. Hướng dẫn ở docs/PHASE_2_OPERATIONS.md.
+- Tám nhóm kiểm thử giai đoạn 2 và tám nhóm hồi quy giai đoạn 1 đã đạt trên cơ sở dữ liệu thử riêng. Đã phục hồi thử PostgreSQL giai đoạn 2 và đối chiếu dữ liệu. Cơ sở dữ liệu bàn giao chưa được gán tồn đầu.
+- Chờ Kiệt nghiệm thu giai đoạn 2. Phương pháp giá vốn, định giá tồn, mẫu số tỷ suất khuyến mãi và mất hàng, triển khai online và giai đoạn 3 vẫn chờ quyết định.

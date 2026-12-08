@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import pg from 'pg';
 
-const base = 'http://127.0.0.1:' + (process.env.KIMLOAN_WEB_PORT ?? '3000');
+const base = 'http://127.0.0.1:' + (process.env.KIMLOAN_WEB_PORT ?? '3104');
 const sku = 'QA-' + randomBytes(4).toString('hex').toUpperCase();
 const ownerPassword = process.env.KIMLOAN_OWNER_PASSWORD;
 const managerPassword = process.env.KIMLOAN_MANAGER_PASSWORD;
@@ -13,7 +13,7 @@ const browser = await chromium.launch({ headless: true });
 const ownerContext = await browser.newContext();
 const page = await ownerContext.newPage();
 page.setDefaultTimeout(12000);
-const db = new pg.Client({ host: '127.0.0.1', port: Number(process.env.KIMLOAN_DB_PORT ?? '55432'), user: 'kimloan', database: 'kimloan', password: process.env.KIMLOAN_DB_PASSWORD });
+const db = new pg.Client({ host: '127.0.0.1', port: Number(process.env.KIMLOAN_DB_PORT ?? '55435'), user: 'kimloan', database: process.env.KIMLOAN_DB_NAME ?? 'kimloan', password: process.env.KIMLOAN_DB_PASSWORD });
 
 async function login(target, user, password) {
   await target.getByLabel('Tên đăng nhập').fill(user);
@@ -52,7 +52,10 @@ try {
 
   const desktopNav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   assert.equal(await desktopNav.getByRole('link').count(), 7);
-  for (const name of ['Hàng tồn & đã bán', 'Quản lý chi phí', 'Tính lợi nhuận', 'Doanh thu hằng ngày']) {
+  await desktopNav.getByRole('link', { name: 'Hàng tồn & đã bán', exact: true }).click();
+  await page.getByRole('heading', { name: 'Hàng tồn & đã bán', exact: true }).waitFor();
+  await page.getByRole('navigation', { name: 'Phân hệ kho' }).waitFor();
+  for (const name of ['Quản lý chi phí', 'Tính lợi nhuận', 'Doanh thu hằng ngày']) {
     await desktopNav.getByRole('link', { name, exact: true }).click();
     await page.getByRole('heading', { name, exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Đang chờ triển khai' }).waitFor();
@@ -156,7 +159,7 @@ try {
     const html = await response.text();
     assert.equal(html.includes(sku), false);
   }
-  console.log('PASS Trang khung, điều hướng điện thoại và chặn truy cập trực tiếp của quản lý.');
+  console.log('PASS Trang khung, điều hướng điện thoại và chặn truy cập danh mục của quản lý.');
 
   await page.getByRole('button', { name: 'Đăng xuất' }).click();
   await page.getByRole('heading', { name: 'Đăng nhập' }).waitFor();

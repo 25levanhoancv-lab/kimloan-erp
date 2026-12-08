@@ -1,0 +1,194 @@
+import type { PoolClient } from 'pg';
+import { currentUser, type Account } from '../../../server/auth';
+import { check, entryInput, permissions, record, StockError, text, type Permission } from '../../../server/stock-input';
+import { need, readAccess, transaction, type Access } from '../../../server/stock-ledger';
+import { filters, documentDetail, inventory, inventoryDetail, listDocuments, openingHistory, requireView, settings, views, type View } from '../../../server/stock-read';
+import { approve, cancelReceipt, grant, planEntry, postEntry, propose, setOpening } from '../../../server/stock-write';
+import { category, parseExcel, processExcel, template, xlsx } from '../../../server/stock-xlsx';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function json(value: unknown, status = 200) {
+  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function errorResponse(error: unknown) {
+  if (error instanceof StockError) return json({ message: error.message }, error.status);
+  const code = (error as { code?: string } | null)?.code;
+  if (code === '23505') return json({ message: 'Dữ liệu đã được ghi trước đó. Hãy tải lại và kiểm tra.' }, 409);
+  console.error('Lỗi thao tác kho:', code ?? (error instanceof Error ? error.name : 'unknown'));
+  return json({ message: 'Có lỗi kỹ thuật. Giao dịch chưa được lưu.' }, 500);
+}
+
+async function account() {
+  const actor = await currentUser();
+  check(actor, 'Vui lòng đăng nhập.', 401);
+  return actor;
+}
+
+function selected(query: URLSearchParams) {
+  const view = query.get('view') as View | null;
+  check(view && views.includes(view), 'Phân hệ không hợp lệ.');
+  return view;
+}
+
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function localDate(date: Date | null) { return date ? timeFormat.format(date).replace(',', '') : null; }
+
+async function exportData(client: PoolClient, access: Access, query: URLSearchParams) {
+  need(access, 'excelOut');
+  const view = selected(query);
+  requireView(access, view);
+  const f = filters(query);
+  if (view === 'inventory') {
+    const result = await inventory(client, access, f.search, 1, true);
+    return xlsx(['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại','Giá trị tồn'], result.items.map(row =>
+      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity,'Chưa xác định']), 'KIMLOAN-ton-kho');
+  }
+  const result = await listDocuments(client, access, view, { ...f, exportAll: true });
+  const rows: (string | null)[][] = [];
+  const heading = ['Chứng từ','Loại','Bắt đầu','Kết thúc','Mã hàng','Sản phẩm','Số lượng','Tình trạng','Người nhập','Ghi chú'];
+  if (view === 'counts') heading.push('Tồn hệ thống','Chênh lệch','Nguyên nhân','Người đề nghị','Người duyệt','Tự duyệt');
+  if (view === 'sales') heading.push('Tổng khai theo kỳ','Giá vốn');
+  if (result.showPrice) heading.push('Đơn giá (VNĐ)','Thành tiền (VNĐ)');
+  for (const row of result.items) {
+    const detail = await documentDetail(client, access, row.id);
+    for (const line of detail.lines) {
+      const values = [row.code, row.kind === 'receipt' ? 'Nhập' : row.kind === 'count' ? 'Kiểm kê' : row.kind === 'sale_period' ? 'Bán theo kỳ' : 'Bán theo ngày',
+        localDate(row.starts_at), localDate(row.ends_at), line.sku,line.name,line.quantity,
+        row.canceled ? 'Đã hủy' : 'Có hiệu lực', row.display_name, row.note];
+      if (view === 'counts') values.push(
+        line.system_quantity, String(BigInt(line.quantity) - BigInt(line.system_quantity)), line.adjustment_reason ?? line.reason,
+        line.requested_name, line.approved_name, line.self_approved ? 'Có' : null);
+      if (view === 'sales') values.push(line.entered_total, 'Chưa xác định');
+      if (result.showPrice) values.push(line.unit_price,line.amount);
+      rows.push(values);
+      check(rows.length <= 10000, 'Hãy thu hẹp bộ lọc để xuất tối đa 10.000 dòng.');
+    }
+  }
+  return xlsx(heading, rows, 'KIMLOAN-' + view);
+}
+
+export async function GET(request: Request) {
+  try {
+    const actor = await account();
+    const query = new URL(request.url).searchParams;
+    return await transaction(async client => {
+      const access = await readAccess(client, actor);
+      switch (query.get('op')) {
+        case 'access':
+          return json({ owner: actor.role === 'owner', allowed: Object.keys(permissions).filter(key => access(key as Permission)) });
+        case 'settings':
+          return json(await settings(client, actor));
+        case 'catalog':
+          check(actor.role === 'owner' || (['receiptWrite','saleWrite','saleEdit','count'] as const).some(access),
+            'Tài khoản chưa được cấp quyền tra cứu sản phẩm.', 403);
+          return json({ items: (await client.query(`
+            SELECT sku,name FROM products WHERE $1='' OR strpos(lower(sku),lower($1))>0 OR strpos(lower(name),lower($1))>0
+            ORDER BY sku LIMIT 50
+          `, [text(query.get('q'), 'Tìm kiếm', 160)])).rows });
+        case 'openingHistory':
+          return json({ items: await openingHistory(client, actor) });
+        case 'movements':
+          return json(await inventoryDetail(client, access, query.get('id'), query.get('at') ?? undefined));
+        case 'document':
+          return json(await documentDetail(client, access, query.get('id')));
+        case 'template': {
+          need(access, 'excelIn');
+          const kind = category(query.get('type'));
+          if (kind === 'products') check(actor.role === 'owner', 'Chỉ chủ dự án được nhập danh mục.', 403);
+          else need(access, kind === 'receipt' ? 'receiptWrite' : kind === 'sales' ? 'saleWrite' : 'count');
+          return template(kind);
+        }
+        case 'export':
+          return exportData(client, access, query);
+        case 'excelHistory':
+          need(access, 'excelIn');
+          return json({ items: (await client.query(`
+            SELECT i.category,i.file_name,i.row_count,i.imported_at,u.display_name FROM stock_excel_imports i JOIN users u ON u.id=i.actor_id
+            WHERE $1 OR i.actor_id=$2 ORDER BY i.id DESC LIMIT 50
+          `, [actor.role === 'owner', actor.id])).rows });
+        default: {
+          const view = selected(query);
+          const f = filters(query);
+          return json(view === 'inventory' ? await inventory(client, access, f.search, f.page)
+            : await listDocuments(client, access, view, f));
+        }
+      }
+    });
+  } catch (error) { return errorResponse(error); }
+}
+
+async function edit(client: PoolClient, actor: Account, access: Access, body: Record<string, unknown>) {
+  switch (body.op) {
+    case 'opening': return setOpening(client, actor, body);
+    case 'preview': {
+      const input = entryInput(body);
+      check(input.kind === 'sale_period', 'Chỉ đối chiếu tổng bán theo kỳ.');
+      const plan = await planEntry(client, access, input);
+      return { token: plan.token, items: plan.plan.map(line => ({ sku: line.sku, recorded: line.known, entered: line.entered, quantity: line.quantity })) };
+    }
+    case 'save': return postEntry(client, actor, access, entryInput(body));
+    case 'cancel': return cancelReceipt(client, actor, access, body);
+    case 'propose': return propose(client, actor, access, body);
+    case 'approve': return approve(client, actor, access, body);
+    case 'grant': return grant(client, actor, body);
+    default: throw new StockError('Thao tác không hợp lệ.');
+  }
+}
+
+async function bounded(request: Request, max: number) {
+  check(Number(request.headers.get('content-length') ?? 0) <= max, 'Nội dung vượt giới hạn.', 413);
+  check(request.body, 'Yêu cầu thiếu dữ liệu.');
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      total += result.value.byteLength;
+      if (total > max) {
+        await reader.cancel();
+        throw new StockError('Nội dung vượt giới hạn.', 413);
+      }
+      parts.push(result.value);
+    }
+  } finally { reader.releaseLock(); }
+  return new Response(new Uint8Array(Buffer.concat(parts)), { headers: { 'content-type': request.headers.get('content-type') ?? '' } });
+}
+
+export async function POST(request: Request) {
+  try {
+    const actor = await account();
+    const host = request.headers.get('host') ?? '';
+    check(/^(127\.0\.0\.1|localhost):[0-9]{1,5}$/.test(host) &&
+      request.headers.get('origin') === 'http://' + host, 'Yêu cầu không đến từ phiên ứng dụng hiện tại.', 403);
+    if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+      const data = await bounded(request, 2200000);
+      let form: FormData;
+      try { form = await data.formData(); } catch { throw new StockError('Tệp tải lên không đúng định dạng.'); }
+      const file = form.get('file');
+      check(file instanceof File, 'Chọn tệp Excel.');
+      const kind = category(form.get('category'));
+      const confirmed = text(form.get('confirmed'), 'Mã xác nhận', 64) || undefined;
+      // Check permissions before decompressing an upload, then recheck inside the write transaction.
+      await transaction(async client => {
+        const access = await readAccess(client, actor);
+        need(access, 'excelIn');
+        if (kind === 'products') check(actor.role === 'owner', 'Chỉ chủ dự án được nhập danh mục.', 403);
+        else need(access, kind === 'receipt' ? 'receiptWrite' : kind === 'sales' ? 'saleWrite' : 'count');
+      });
+      const book = await parseExcel(kind, file);
+      return await transaction(async client => json(await processExcel(client, actor, await readAccess(client, actor), book, confirmed)));
+    }
+    const data = await bounded(request, 300000);
+    let input: unknown;
+    try { input = await data.json(); } catch { throw new StockError('Dữ liệu gửi lên không đúng định dạng.'); }
+    return await transaction(async client => json(await edit(client, actor, await readAccess(client, actor), record(input))));
+  } catch (error) { return errorResponse(error); }
+}

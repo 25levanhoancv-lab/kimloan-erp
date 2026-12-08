@@ -12,7 +12,7 @@ export default async function Dashboard() {
     <p className="notice">Môi trường kiểm thử cục bộ · Dữ liệu giả lập</p>
     <div className="dashboard-grid">
       {result && <Link className="panel dashboard-card" href="/san-pham"><span className="feature-icon"><Tag size={21}/></span><h2>Sản phẩm</h2><strong>{new Intl.NumberFormat('vi-VN').format(result.total)}</strong><span className="muted">Mã trong danh mục kiểm thử</span></Link>}
-      <Link className="panel dashboard-card" href="/hang-ton"><span className="feature-icon"><Boxes size={21}/></span><h2>Hàng tồn & đã bán</h2><span className="muted">Đang chờ triển khai</span></Link>
+      <Link className="panel dashboard-card" href="/hang-ton"><span className="feature-icon"><Boxes size={21}/></span><h2>Hàng tồn & đã bán</h2><span className="muted">Tồn kho, nhập hàng, ghi bán và kiểm kê</span></Link>
       <Link className="panel dashboard-card" href="/cai-dat"><span className="feature-icon"><ListChecks size={21}/></span><h2>Quyền truy cập</h2><span className="muted">Xem vai trò hiện tại</span></Link>
     </div>
   </>;

@@ -1,10 +1,16 @@
-param([ValidateSet('Setup','Run','Build','Verify','Credentials')][string]$Mode = 'Run')
+param(
+  [ValidateSet('Setup','Run','Build','Verify','Credentials')][string]$Mode = 'Run',
+  [ValidateRange(1024,65535)][int]$WebPort = 3104,
+  [ValidateRange(1024,65535)][int]$DbPort = 55435
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $node = Join-Path $root 'tools\node-v26.14.0-win-x64\node.exe'
 $secretFile = Join-Path $root 'private-data\phase-1.dpapi.json'
 Set-Location -LiteralPath $root
 $env:NEXT_TELEMETRY_DISABLED = '1'
+$env:KIMLOAN_WEB_PORT = [string]$WebPort
+$env:KIMLOAN_DB_PORT = [string]$DbPort
 
 function New-LocalSecret {
   $bytes = [byte[]]::new(24)
@@ -14,6 +20,17 @@ function New-LocalSecret {
 }
 
 if ($Mode -eq 'Build') {
+  $build = Join-Path $root '.next-phase2'
+  $routes = @('(quan-tri)\hang-ton','(quan-tri)\san-pham\[id]\sua','(quan-tri)\san-pham\them',
+    '(quan-tri)\[phan-he]','api\kho','dang-nhap','_global-error.segments\_global-error','_not-found.segments\_not-found')
+  foreach ($folder in 'server\app','static\chunks\app','types\app') {
+    foreach ($route in $routes) {
+      $null = [IO.Directory]::CreateDirectory((Join-Path (Join-Path $build $folder) $route))
+    }
+  }
+  foreach ($folder in 'static\css','server\chunks','server\pages') {
+    $null = [IO.Directory]::CreateDirectory((Join-Path $build $folder))
+  }
   & $node node_modules/typescript/bin/tsc --noEmit
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   & $node node_modules/next/dist/bin/next build --webpack

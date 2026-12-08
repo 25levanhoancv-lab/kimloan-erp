@@ -24,3 +24,7 @@ Giai đoạn 1 đã có bản chạy thử và đã kiểm thử kỹ thuật. K
 ## Xác nhận triển khai
 
 Kiệt đã nghiệm thu giai đoạn 1 và phê duyệt triển khai giai đoạn 2 ngày 08/12/2026.
+
+## Tình trạng thực hiện
+
+Đã triển khai và kiểm thử các quy tắc đã duyệt. Bản chạy thử cục bộ chờ Kiệt nghiệm thu. Quy trình thao tác ở PHASE_2_OPERATIONS.md. Các quyết định về giá vốn, giá trị tồn và tỷ suất tiếp tục chờ Kiệt.
