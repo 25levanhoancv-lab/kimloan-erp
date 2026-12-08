@@ -7,20 +7,21 @@ $node=Join-Path $root 'tools\node-v26.14.0-win-x64\node.exe'
 $store=Join-Path $root 'private-data'
 $port=3110
 $url="http://127.0.0.1:$port"
-$pidRecord=Join-Path $store 'operation-web.pid'
+$runRecord=Join-Path $store 'operation-web.run'
 function Read-ProtectedSecret([string]$cipher) {
   $secret=ConvertTo-SecureString $cipher
   $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
   try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 }
-function ActiveApp {
-  if (!(Test-Path -LiteralPath $pidRecord)) { return }
-  $record=[IO.File]::ReadAllText($pidRecord) -split '\|'
-  $number=0
-  if ($record.Count -ne 2 -or ![int]::TryParse($record[0],[ref]$number)) { return }
-  $candidate=Get-Process -Id $number -ErrorAction SilentlyContinue
-  if ($candidate -and $candidate.Path -eq $node -and [string]$candidate.StartTime.ToUniversalTime().Ticks -eq $record[1]) { $candidate }
+function WebStatus {
+  & curl.exe --noproxy '*' -s -o NUL -w '%{http_code}' --max-time 1 "$url/dang-nhap"
+}
+function ReadRun {
+  if (Test-Path -LiteralPath $runRecord) {
+    $run=[IO.File]::ReadAllText($runRecord)
+    if ($run -match '^[a-f0-9]{32}$') { return $run }
+  }
 }
 function Show([string]$message) {
   if ($Quiet) { Write-Output $message; return }
@@ -40,8 +41,17 @@ if ($Mode -eq 'Credentials') {
   exit
 }
 if ($Mode -eq 'Stop') {
-  $app=ActiveApp
-  if ($app) { Stop-Process -Id $app.Id }
+  if ((WebStatus) -eq '200') {
+    $run=ReadRun
+    if (!$run) { throw 'Khong tim thay phien web duoc khoi dong bang tep van hanh.' }
+    $signal=Join-Path $store "operation-stop-$run.request"
+    if (!(Test-Path -LiteralPath $signal)) {
+      $handle=[IO.File]::Open($signal,[IO.FileMode]::CreateNew)
+      $handle.Dispose()
+    }
+    for($i=0;$i -lt 30 -and (WebStatus) -eq '200';$i++) { Start-Sleep -Milliseconds 350 }
+    if ((WebStatus) -eq '200') { throw 'Website chua dung. Xem nhat ky trong work.' }
+  }
   Show 'Da tat website. Du lieu PostgreSQL van duoc luu tren may.'
   exit
 }
@@ -72,8 +82,17 @@ try {
     exit
   }
 } finally { [Environment]::SetEnvironmentVariable('PGPASSWORD',$null,'Process') }
-$app=ActiveApp
-if (!$app) {
+$app=$null
+$launchLock=$null
+for($attempt=0;$attempt -lt 40 -and !$launchLock;$attempt++) {
+  try {
+    $launchLock=[IO.File]::Open((Join-Path $store 'operation-launch.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  } catch [IO.IOException] { Start-Sleep -Milliseconds 400 }
+}
+if (!$launchLock) { throw 'Dang co tien trinh khoi dong website.' }
+try {
+ if ((WebStatus) -ne '200') {
+  $run=[guid]::NewGuid().ToString('N')
   $env:KIMLOAN_DB_NAME='kimloan_business_tuy_loan'
   $env:KIMLOAN_DB_PORT=[string]$dbPort
   $env:KIMLOAN_DB_USER='kimloan_operating'
@@ -82,21 +101,20 @@ if (!$app) {
   $env:NEXT_TELEMETRY_DISABLED='1'
   try {
     $stamp=Get-Date -Format yyyyMMdd-HHmmss-fff
-    $app=Start-Process -FilePath $node -ArgumentList "node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port $port" -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput "work/operation-$stamp.log" -RedirectStandardError "work/operation-$stamp.err.log"
-    [IO.File]::WriteAllText($pidRecord,([string]$app.Id+'|'+[string]$app.StartTime.ToUniversalTime().Ticks))
+    $app=Start-Process -FilePath $node -ArgumentList "scripts/operation-web.mjs $run" -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput "work/operation-$stamp.log" -RedirectStandardError "work/operation-$stamp.err.log"
+    [IO.File]::WriteAllText($runRecord,$run)
   } finally { [Environment]::SetEnvironmentVariable('KIMLOAN_DB_PASSWORD',$null,'Process') }
+ }
+ $ready=$false
+ for($i=0;$i -lt 30;$i++) {
+   if ($app -and $app.HasExited) { throw 'Tien trinh web da dung. Xem nhat ky trong work.' }
+   if ((WebStatus) -eq '200') { $ready=$true; break }
+   Start-Sleep -Milliseconds 400
+ }
+ if (!$ready) { throw 'Website chua phan hoi. Xem nhat ky van hanh trong work.' }
+} finally { $launchLock.Dispose() }
+if (!$Quiet) {
+  try { Start-Process $url }
+  catch { Write-Warning "Mo dia chi $url trong Chrome." }
 }
-for($i=0;$i -lt 30;$i++) {
-  if ($app.HasExited) { throw 'Tien trinh web da dung. Xem nhat ky trong work.' }
-  $status=& curl.exe --noproxy '*' -s -o NUL -w '%{http_code}' --max-time 1 "$url/dang-nhap"
-  if ($status -eq '200') {
-    if (!$Quiet) {
-      try { Start-Process $url }
-      catch { Write-Warning "Mo dia chi $url trong Chrome." }
-    }
-    if ($StayOpen) { $app.WaitForExit() }
-    exit
-  }
-  Start-Sleep -Milliseconds 400
-}
-throw 'Website chua phan hoi. Xem nhat ky van hanh trong work.'
+if ($StayOpen -and $app) { $app.WaitForExit() }

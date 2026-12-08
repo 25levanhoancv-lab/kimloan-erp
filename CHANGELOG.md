@@ -104,3 +104,5 @@
 - Tách tài khoản vận hành, khóa truy cập dữ liệu kinh doanh của tiến trình xem trước cũ và tạm dừng tích hợp.
 - Kiểm thử hồi quy danh mục và kho, kiểm thử tài chính, Excel, quyền, giao diện di động và phục hồi sao lưu. Dùng Webpack theo cấu hình dự án và tạo trước thư mục dựng Next.js để xử lý lỗi tạo thư mục trên Windows.
 - Tạo lối khởi động, tắt và sao lưu cục bộ. Website vận hành trên loopback.
+
+- Kiểm thử đóng và mở lại website bằng lối vận hành từ hai tiến trình riêng. Tín hiệu dừng chỉ áp dụng cho phiên website hiện tại.
