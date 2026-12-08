@@ -136,6 +136,7 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .stock-detail .search, .stock-detail .table-scroll, .stock-detail details { margin-block: 10px; }
 .stock-detail .table-scroll .button { display: block; margin-top: 6px; }
 .stock-meta { display: block; color: var(--muted); }
+.sync-data { max-height: 380px; overflow: auto; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); }
 .stock-table-meta { padding: 12px 16px; color: var(--muted); }
 .stock-permissions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; }
 @media (max-width: 650px) {

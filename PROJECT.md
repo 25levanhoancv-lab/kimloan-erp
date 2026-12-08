@@ -60,3 +60,11 @@ Các công cụ chạy từ thư mục `tools/` của dự án. Để gọi bằ
 - Phân hệ Hàng tồn & đã bán gồm tồn đầu, lịch sử nhập theo đợt, hàng bán theo ngày/kỳ, tồn kho, kiểm kê, đề nghị và phê duyệt điều chỉnh, Excel, quyền chi tiết và nhật ký. Hướng dẫn ở docs/PHASE_2_OPERATIONS.md.
 - Tám nhóm kiểm thử giai đoạn 2 và tám nhóm hồi quy giai đoạn 1 đã đạt trên cơ sở dữ liệu thử riêng. Đã phục hồi thử PostgreSQL giai đoạn 2 và đối chiếu dữ liệu. Cơ sở dữ liệu bàn giao chưa được gán tồn đầu.
 - Chờ Kiệt nghiệm thu giai đoạn 2. Phương pháp giá vốn, định giá tồn, mẫu số tỷ suất khuyến mãi và mất hàng, triển khai online và giai đoạn 3 vẫn chờ quyết định.
+
+## Chuẩn bị chuyển dữ liệu thật
+
+Kế hoạch chuyển dữ liệu chi nhánh Túy Loan nằm trong docs/DATA_MIGRATION_PLAN.md. ChatGPT phụ trách tổng hợp dữ liệu nguồn. Chờ Kiệt xác nhận đầu vào, cơ sở dữ liệu riêng và mốc tồn đầu trước khi nhập chính thức. Chi phí, doanh thu thực tế và chỉ tiêu lợi nhuận đang ở bước chuẩn bị dữ liệu.
+
+## Tích hợp ChatGPT cục bộ
+
+Bản QA tích hợp chạy tại http://127.0.0.1:3105/cai-dat và dùng cơ sở dữ liệu riêng. JSON và MCP STDIO dùng cùng hàng chờ, có xem trước, phân quyền, chống nhập lặp và nhật ký. Hướng dẫn ở docs/CHATGPT_INTEGRATION.md. Dự án ChatGPT đã đọc được qua quyền hiện có. Bộ nguồn lịch sử giữ riêng ngoài Git và chờ đối soát trước khi nhập thật. Quyền gọi plugin ghi từ ChatGPT qua Secure MCP Tunnel còn cần xác minh.

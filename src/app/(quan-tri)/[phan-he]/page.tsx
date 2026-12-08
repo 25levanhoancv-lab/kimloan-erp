@@ -2,6 +2,7 @@ import { Settings, CircleDashed } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { requireUser } from '../../../server/auth';
 import { StockSettings } from '../stock-settings';
+import { IntegrationPanel } from '../integration-panel';
 
 const sections: Record<string, string> = {
   'hang-ton': 'Hàng tồn & đã bán',
@@ -21,6 +22,7 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
       {account.role === 'manager' && <p className="notice">Quyền xem danh mục, bảng giá và chỉnh sửa đang chờ chủ dự án phê duyệt.</p>}
     </section>
     {account.role === 'owner' && <StockSettings/>}
+    {account.role === 'owner' && <IntegrationPanel/>}
   </>;
   if (!Object.hasOwn(sections, section)) notFound();
   return <>

@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import { applyPhase2 } from './migration-phase-2.mjs';
+import { applyIntegration } from './migration-integration.mjs';
 
 const port = Number(process.env.KIMLOAN_DB_PORT ?? '55435');
 const directory = resolve('private-data/postgresql');
@@ -136,6 +137,7 @@ async function setup() {
       await db.query('INSERT INTO local_migrations VALUES ($1,$2)', [name, checksum]);
     }
     await applyPhase2(db);
+    await applyIntegration(db);
     await db.query('COMMIT');
     console.log('PostgreSQL cục bộ sẵn sàng tại 127.0.0.1:' + port);
   } catch (error) {

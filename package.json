@@ -10,6 +10,7 @@
     "test:browser": "node tests/phase-1.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "lucide-react": "1.88.0",
     "next": "16.5.0",
     "pg": "8.23.1",
@@ -18,7 +19,8 @@
     "read-excel-file": "9.3.25",
     "server-only": "0.0.1",
     "write-excel-file": "4.1.1",
-    "yauzl": "3.4.0"
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

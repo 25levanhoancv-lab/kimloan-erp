@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
-  distDir: '.next-phase2',
+  distDir: process.env.KIMLOAN_DIST_DIR === '.next-integration' ? '.next-integration' : '.next-phase2',
   cleanDistDir: false,
   poweredByHeader: false,
   devIndicators: false,

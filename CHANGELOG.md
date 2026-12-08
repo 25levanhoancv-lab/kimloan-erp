@@ -72,3 +72,15 @@
 - Bổ sung quyền quản lý mặc định hạn chế, nhật ký, bốn mẫu XLSX, nhập nguyên tử có xem trước và xuất theo bộ lọc/quyền.
 - Sửa lỗi Windows tạo thư mục bản dựng, kiểm tra nguồn POST cục bộ, truy vấn hủy đợt nhập và truy vấn ẩn giá của đợt nhiều dòng. Chọn phiên bản thư viện ghi XLSX có kết quả npm audit bằng 0.
 - Tám nhóm kiểm thử giai đoạn 2 và tám nhóm hồi quy đã chạy đạt. Đã phục hồi bản sao dữ liệu giả lập giai đoạn 2 vào cơ sở dữ liệu khác. Kiệt chưa nghiệm thu giai đoạn 2.
+
+### Chuẩn bị chuyển dữ liệu thật
+
+- Bổ sung kế hoạch chuẩn hóa, xem trước, kiểm tra trùng, chọn mốc kho, sao lưu, khôi phục thử và đối soát trước/sau nhập.
+- Xác định ánh xạ từ sổ bàn giao sang bốn mẫu nhập hiện hành. Các nhóm chưa thể nhập chính thức có trang chuẩn bị riêng.
+- Chưa nhận dữ liệu nguồn và chưa nhập hoặc thay đổi cơ sở dữ liệu.
+
+### Tích hợp ChatGPT cục bộ
+
+- Dùng công cụ ChatGPT chính thức để đọc dự án và đối chiếu các tệp nguồn. Chuẩn bị các lô JSON lịch sử có tham chiếu và lưu dữ liệu thật ngoài Git.
+- Bổ sung migration 003, API cục bộ, màn hình xem trước và xác nhận, cùng công cụ MCP STDIO có quyền giới hạn.
+- Kiểm thử trên PostgreSQL QA riêng bằng dữ liệu giả lập. Bản giai đoạn 2 tiếp tục chạy riêng. Chi phí và doanh thu đang dùng hàng chờ, chưa ghi vào phân hệ nghiệp vụ.
