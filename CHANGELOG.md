@@ -106,3 +106,8 @@
 - Tạo lối khởi động, tắt và sao lưu cục bộ. Website vận hành trên loopback.
 
 - Kiểm thử đóng và mở lại website bằng lối vận hành từ hai tiến trình riêng. Tín hiệu dừng chỉ áp dụng cho phiên website hiện tại.
+
+### Chuẩn bị sử dụng hằng ngày
+
+- Tạo bốn lối tắt trên Desktop, cấu hình khởi động website với Chrome và bổ sung hướng dẫn kiểm tra sau khi khởi động lại Windows.
+- Kiểm tra đúng danh mục chính thức và chưa có giao dịch, tạo bản sao lưu trước nhập liệu và phục hồi thử vào cơ sở dữ liệu riêng.

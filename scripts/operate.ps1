@@ -28,6 +28,21 @@ function Show([string]$message) {
   Add-Type -AssemblyName System.Windows.Forms
   [void][Windows.Forms.MessageBox]::Show($message,'KIM LOAN ERP')
 }
+function Open-Chrome {
+  $candidates = @(
+    (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+    (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
+  )
+  $chrome = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+  if (!$chrome) { throw 'Chua tim thay Google Chrome. Mo http://127.0.0.1:3110 trong trinh duyet.' }
+  Start-Process -FilePath $chrome -ArgumentList "$url/dang-nhap"
+}
+trap {
+  if (!$Quiet) { Show $_.Exception.Message }
+  else { Write-Output $_.Exception.Message }
+  exit 1
+}
 if ($Mode -eq 'Credentials') {
   $file=Join-Path $store ('operation-'+$Role+'.dpapi')
   if (!(Test-Path -LiteralPath $file)) { Show 'Chua co tai khoan van hanh.'; exit 1 }
@@ -36,7 +51,7 @@ if ($Mode -eq 'Credentials') {
     Add-Type -AssemblyName System.Windows.Forms
     $username=if ($Role -eq 'owner') { 'kiet' } else { 'quan-ly' }
     $confirm=[Windows.Forms.MessageBox]::Show("Sao chep mat khau khoi tao tai khoan $username vao bo nho tam de dan vao trang dang nhap? Sau khi dang nhap, doi mat khau trong Cai dat.",'KIM LOAN ERP','YesNo')
-    if ($confirm -eq 'Yes') { [Windows.Forms.Clipboard]::SetText($secret); Start-Process $url }
+    if ($confirm -eq 'Yes') { [Windows.Forms.Clipboard]::SetText($secret); Open-Chrome }
   } finally { $secret=$null }
   exit
 }
@@ -113,8 +128,5 @@ try {
  }
  if (!$ready) { throw 'Website chua phan hoi. Xem nhat ky van hanh trong work.' }
 } finally { $launchLock.Dispose() }
-if (!$Quiet) {
-  try { Start-Process $url }
-  catch { Write-Warning "Mo dia chi $url trong Chrome." }
-}
+if (!$Quiet) { Open-Chrome }
 if ($StayOpen -and $app) { $app.WaitForExit() }
