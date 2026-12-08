@@ -48,3 +48,19 @@
 - PowerShell mặc định chặn tập lệnh. Kiệt đồng ý RemoteSigned chỉ trong tiến trình chạy tập lệnh.
 - initdb chờ mật khẩu trong chế độ tương tác, sau đó khởi tạo thành công bằng luồng nội bộ truyền bí mật trong bộ nhớ. Playwright với Edge không khởi chạy được trong môi trường kiểm thử, nên chuyển sang Chromium Headless Shell.
 - Phiên máy chủ nền khép lại khi lệnh khởi chạy kết thúc. Bản chạy thử được giữ trong một phiên đang chạy và có lệnh khởi động lại.
+
+### Chuẩn bị nghiệm thu trực tiếp
+
+- Xác minh sao lưu và phục hồi thử mã nguồn, PostgreSQL. Chạy lại sáu nhóm kiểm thử kỹ thuật giai đoạn 1.
+- Ghi quyết định nghiệp vụ bổ sung của Kiệt vào docs/PHASE_2_BUSINESS_DECISIONS.md. Giữ nguyên công thức tài chính 1.0.
+- Bắt đầu hướng dẫn Kiệt nghiệm thu trực tiếp giai đoạn 1. Chưa có xác nhận nghiệm thu và chưa bắt đầu lập trình giai đoạn 2.
+
+### Rà soát nghiệm thu kỹ thuật giai đoạn 1
+
+- Mở rộng kiểm thử Chromium cho điều hướng, đối chiếu số sản phẩm, dữ liệu nhập, sửa thông tin và trạng thái. Chạy tám nhóm kiểm thử thành công.
+- Tạo bản sao lưu mới và xác minh khôi phục PostgreSQL vào cơ sở dữ liệu thử riêng, giữ cơ sở dữ liệu nguồn trong quá trình phục hồi.
+- Xuất báo cáo nghiệm thu kỹ thuật và đề xuất giai đoạn 2. Kiệt đã xác nhận đăng nhập và trang Tổng quan, chưa xác nhận nghiệm thu toàn giai đoạn.
+
+### Phê duyệt triển khai giai đoạn 2
+
+- Kiệt đã nghiệm thu giai đoạn 1 và cho phép triển khai giai đoạn 2. Đã đối chiếu bản sao lưu PostgreSQL với SHA-256 của lần khôi phục thành công.

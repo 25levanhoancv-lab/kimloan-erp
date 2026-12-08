@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import pg from 'pg';
 
-const base = 'http://127.0.0.1:3000';
+const base = 'http://127.0.0.1:' + (process.env.KIMLOAN_WEB_PORT ?? '3000');
 const sku = 'QA-' + randomBytes(4).toString('hex').toUpperCase();
 const ownerPassword = process.env.KIMLOAN_OWNER_PASSWORD;
 const managerPassword = process.env.KIMLOAN_MANAGER_PASSWORD;
@@ -13,7 +13,7 @@ const browser = await chromium.launch({ headless: true });
 const ownerContext = await browser.newContext();
 const page = await ownerContext.newPage();
 page.setDefaultTimeout(12000);
-const db = new pg.Client({ host: '127.0.0.1', port: 55432, user: 'kimloan', database: 'kimloan', password: process.env.KIMLOAN_DB_PASSWORD });
+const db = new pg.Client({ host: '127.0.0.1', port: Number(process.env.KIMLOAN_DB_PORT ?? '55432'), user: 'kimloan', database: 'kimloan', password: process.env.KIMLOAN_DB_PASSWORD });
 
 async function login(target, user, password) {
   await target.getByLabel('Tên đăng nhập').fill(user);
@@ -39,6 +39,10 @@ try {
   await page.getByRole('alert').getByText('Tên đăng nhập hoặc mật khẩu chưa đúng.').waitFor();
   await login(page, 'kiet-test', ownerPassword);
   await page.getByRole('heading', { name: 'Tổng quan' }).waitFor();
+  await page.getByText('Chủ dự án', { exact: true }).waitFor();
+  await page.getByText('Môi trường kiểm thử cục bộ · Dữ liệu giả lập').waitFor();
+  const productCount = (await db.query('SELECT count(*)::integer AS count FROM products')).rows[0].count;
+  assert.equal(await page.getByRole('link', { name: /Mã trong danh mục kiểm thử/ }).locator('strong').textContent(), String(productCount));
   const session = (await ownerContext.cookies()).find(cookie => cookie.name === 'kimloan_session');
   assert.ok(session?.httpOnly);
   assert.equal(session.sameSite, 'Lax');
@@ -46,13 +50,33 @@ try {
   assert.ok(storedSessions.rows.every(entry => entry.token_hash !== session.value));
   console.log('PASS Chuyển hướng khách, đăng nhập sai/đúng và bảo vệ phiên.');
 
-  await page.goto(base + '/san-pham');
+  const desktopNav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  assert.equal(await desktopNav.getByRole('link').count(), 7);
+  for (const name of ['Hàng tồn & đã bán', 'Quản lý chi phí', 'Tính lợi nhuận', 'Doanh thu hằng ngày']) {
+    await desktopNav.getByRole('link', { name, exact: true }).click();
+    await page.getByRole('heading', { name, exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Đang chờ triển khai' }).waitFor();
+  }
+  await desktopNav.getByRole('link', { name: 'Cài đặt hệ thống', exact: true }).click();
+  await page.getByRole('heading', { name: 'Cài đặt hệ thống' }).waitFor();
+  await desktopNav.getByRole('link', { name: 'Tổng quan', exact: true }).click();
+  await page.getByRole('heading', { name: 'Tổng quan' }).waitFor();
+  await desktopNav.getByRole('link', { name: 'Thông tin sản phẩm', exact: true }).click();
+  await page.getByRole('heading', { name: 'Thông tin sản phẩm' }).waitFor();
+  console.log('PASS Tổng quan khớp cơ sở dữ liệu và cả bảy mục điều hướng.');
   await find(page, 'khong-ton-tai-' + sku);
   await page.getByText('Không tìm thấy sản phẩm.').waitFor();
   await page.goto(base + '/san-pham/them');
   await draft(page, sku, '-1', '100000');
   await page.getByRole('button', { name: 'Lưu sản phẩm' }).click();
   await page.getByRole('alert').getByText('Giá phải là số nguyên VNĐ không âm hoặc để trống.').waitFor();
+  assert.equal(await page.getByLabel('Mã sản phẩm').inputValue(), sku);
+  await page.getByLabel('Giá nhập (VNĐ)').fill('12.5');
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Lưu sản phẩm' }).click(),
+  ]);
+  assert.equal((await db.query('SELECT count(*)::integer AS count FROM products WHERE sku=$1', [sku])).rows[0].count, 0);
   await draft(page, sku, '', '0');
   await page.getByRole('button', { name: 'Lưu sản phẩm' }).click();
   await page.getByText('Đã lưu sản phẩm.').waitFor();
@@ -96,10 +120,23 @@ try {
   await stale.getByRole('alert').getByText('Sản phẩm đã thay đổi.', { exact: false }).waitFor();
   console.log('PASS Chỉnh sửa, lưu lịch sử giá và nhật ký trước/sau, từ chối bản chỉnh sửa cũ.');
 
-  for (const path of ['/hang-ton', '/chi-phi', '/loi-nhuan', '/doanh-thu']) {
-    await page.goto(base + path);
-    await page.getByRole('heading', { name: 'Đang chờ triển khai' }).waitFor();
-  }
+  const updatedName = 'Mẫu đã chỉnh sửa ' + sku;
+  await page.goto(base + productPath + '/sua');
+  await page.getByLabel('Tên sản phẩm').fill(updatedName);
+  await page.getByLabel('Đơn vị').fill('Bộ');
+  await page.getByLabel('Đang sử dụng').uncheck();
+  await page.getByRole('button', { name: 'Lưu sản phẩm' }).click();
+  assert.equal(await page.getByLabel('Lý do chỉnh sửa').evaluate(input => input.validity.valueMissing), true);
+  await page.getByLabel('Lý do chỉnh sửa').fill('Chỉ sửa thông tin và trạng thái');
+  await page.getByRole('button', { name: 'Lưu sản phẩm' }).click();
+  await page.getByRole('heading', { name: updatedName }).waitFor();
+  assert.equal((await db.query('SELECT count(*)::integer AS count FROM product_prices WHERE product_id=$1', [id])).rows[0].count, 2);
+  await page.goto(base + '/san-pham');
+  await find(page, updatedName);
+  const row = page.getByRole('row').filter({ hasText: updatedName });
+  await row.getByText('Ngừng sử dụng', { exact: true }).waitFor();
+  await row.getByText('Bộ', { exact: true }).waitFor();
+  console.log('PASS Sửa thông tin và trạng thái, yêu cầu lý do và tìm theo tên.');
   await page.goto(base + '/cai-dat');
   await page.getByRole('heading', { name: 'Cài đặt hệ thống' }).waitFor();
 
