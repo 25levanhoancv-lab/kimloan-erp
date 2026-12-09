@@ -110,3 +110,7 @@ Lối tắt Mở website khởi động ERP cục bộ và ngrok khi có tên mi
 
 ## Phiếu nhập lịch sử và tồn kiểm kê
 Phiếu nhập có ngày thực nhận độc lập với kiểm kê. Nếu phiếu được lưu sau khi một kỳ liên quan đã chốt, hàng chờ đối soát xuất hiện trong tổng phiếu nhập và lịch sử. Hệ thống chỉ cộng thêm vào tồn sổ sách khi chủ dự án xác nhận hàng chưa nằm trong tồn kiểm kê. Mốc áp dụng tồn là mốc kỹ thuật sau kỳ đã chốt, được lưu tách khỏi ngày thực nhận.
+
+## Triển khai Cloud
+
+Xem [kế hoạch triển khai Cloud](docs/CLOUD_DEPLOYMENT.md). Môi trường cục bộ và ngrok tiếp tục phục vụ trong giai đoạn thử nghiệm. Chuyển đổi dữ liệu chính thức sau khi Kiệt phê duyệt.

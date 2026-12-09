@@ -164,3 +164,8 @@
 - Tổng quan đưa doanh thu tháng, doanh thu thực tế và lợi nhuận lên nhóm chính. Doanh thu tháng dùng ngày địa phương Việt Nam và dữ liệu thực thu theo ngày. Nhóm phụ có sáu chỉ số cùng biểu đồ tỷ suất chung mẫu số doanh thu lý thuyết.
 - Phiếu nhập trước kỳ đã chốt được lưu độc lập và chờ đối soát tồn. Xác nhận đã phản ánh hoặc chưa phản ánh được lưu vào nhật ký; ngày nhập và kết quả kiểm kê cũ được giữ nguyên.
 - Màn hình chốt kỳ cho phép ghi doanh thu thực tế đã xác nhận trong cùng giao dịch. Các phiếu chờ đối soát được cảnh báo trước khi chốt mã liên quan.
+
+## Khôi phục vận hành và chuẩn bị Cloud
+
+- Bổ sung giám sát khởi động lại ERP, ngrok và PostgreSQL cục bộ, cùng cơ chế chống chạy trùng.
+- Thêm cấu hình kết nối PostgreSQL qua TLS cho Cloud và tài liệu chuyển đổi. Cloud chưa nhận dữ liệu kinh doanh.

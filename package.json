@@ -6,6 +6,7 @@
   "scripts": {
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 3000",
+    "start:cloud": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "test:browser": "node tests/phase-1.mjs"
   },

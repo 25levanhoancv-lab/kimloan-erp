@@ -23,6 +23,10 @@ function ReadRun {
     if ($run -match '^[a-f0-9]{32}$') { return $run }
   }
 }
+function SupervisorRun {
+  $id=& curl.exe --noproxy '*' -s --max-time 1 'http://127.0.0.1:3119/run'
+  if ($id -cmatch '^[a-f0-9]{32}$') { return $id }
+}
 function Show([string]$message) {
   if ($Quiet) { Write-Output $message; return }
   Add-Type -AssemblyName System.Windows.Forms
@@ -56,16 +60,17 @@ if ($Mode -eq 'Credentials') {
   exit
 }
 if ($Mode -eq 'Stop') {
-  if ((WebStatus) -eq '200') {
-    $run=ReadRun
+  $run=SupervisorRun
+  if ($run -or (WebStatus) -eq '200') {
+    if (!$run) { $run=ReadRun }
     if (!$run) { throw 'Khong tim thay phien web duoc khoi dong bang tep van hanh.' }
     $signal=Join-Path $store "operation-stop-$run.request"
     if (!(Test-Path -LiteralPath $signal)) {
       $handle=[IO.File]::Open($signal,[IO.FileMode]::CreateNew)
       $handle.Dispose()
     }
-    for($i=0;$i -lt 30 -and (WebStatus) -eq '200';$i++) { Start-Sleep -Milliseconds 350 }
-    if ((WebStatus) -eq '200') { throw 'Website chua dung. Xem nhat ky trong work.' }
+    for($i=0;$i -lt 45 -and ((SupervisorRun) -eq $run -or (WebStatus) -eq '200');$i++) { Start-Sleep -Milliseconds 350 }
+    if ((SupervisorRun) -eq $run -or (WebStatus) -eq '200') { throw 'Website chua dung. Xem nhat ky trong work.' }
   }
   Show 'Da tat website. Du lieu PostgreSQL van duoc luu tren may.'
   exit
@@ -106,7 +111,7 @@ for($attempt=0;$attempt -lt 40 -and !$launchLock;$attempt++) {
 }
 if (!$launchLock) { throw 'Dang co tien trinh khoi dong website.' }
 try {
- if ((WebStatus) -ne '200') {
+ if (!(SupervisorRun) -and (WebStatus) -ne '200') {
   $run=[guid]::NewGuid().ToString('N')
   $env:KIMLOAN_DB_NAME='kimloan_business_tuy_loan'
   $env:KIMLOAN_DB_PORT=[string]$dbPort
@@ -141,7 +146,7 @@ try {
   }
  }
  $ready=$false
- for($i=0;$i -lt 30;$i++) {
+ for($i=0;$i -lt 60;$i++) {
    if ($app -and $app.HasExited) { throw 'Tien trinh web da dung. Xem nhat ky trong work.' }
    if ((WebStatus) -eq '200') { $ready=$true; break }
    Start-Sleep -Milliseconds 400
@@ -149,4 +154,4 @@ try {
  if (!$ready) { throw 'Website chua phan hoi. Xem nhat ky van hanh trong work.' }
 } finally { $launchLock.Dispose() }
 if (!$Quiet) { Open-Chrome }
-if ($StayOpen -and $app) { $app.WaitForExit() }
+if ($StayOpen -and $app) { $app.WaitForExit(); exit $app.ExitCode }
