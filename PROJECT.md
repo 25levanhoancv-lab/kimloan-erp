@@ -114,3 +114,7 @@ Phiếu nhập có ngày thực nhận độc lập với kiểm kê. Nếu phi�
 ## Triển khai Cloud
 
 Xem [kế hoạch triển khai Cloud](docs/CLOUD_DEPLOYMENT.md). Môi trường cục bộ và ngrok tiếp tục phục vụ trong giai đoạn thử nghiệm. Chuyển đổi dữ liệu chính thức sau khi Kiệt phê duyệt.
+
+## Vận hành Production
+
+KIM LOAN ERP sử dụng Render và Neon Production. Hệ thống cục bộ giữ bản dữ liệu gốc để phục hồi và đã khóa ghi đối với tài khoản vận hành. Dùng lối tắt sao lưu Production để tạo bản sao PostgreSQL qua TLS.
