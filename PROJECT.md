@@ -105,3 +105,5 @@ Tài chính sử dụng giá vốn hàng đã bán cho lãi gộp thực tế. D
 
 ### Phương án ngrok được chọn
 Lối tắt Mở website khởi động ERP cục bộ và ngrok khi có tên miền miễn phí cùng token đã lưu bằng Windows DPAPI. Lối tắt Tắt website dừng cả hai. Gateway chỉ lắng nghe loopback, vô hiệu hóa ghi lại nội dung yêu cầu trong trình kiểm tra cục bộ của ngrok, chặn API tích hợp và giới hạn lượt gửi biểu mẫu đăng nhập. PostgreSQL vẫn dùng loopback. Cần kích hoạt tài khoản ngrok và nghiệm thu đường dẫn từ mạng di động trước khi bàn giao.
+
+- Báo cáo giá trị hàng tồn lấy đơn giá nhập lịch sử đã xác nhận khi thống nhất giữa các phiếu và giá bán lẻ mới nhất trong danh mục. Chỉ tiêu lợi nhuận gộp tiềm năng tính riêng trên các mã đủ dữ liệu và không tham gia báo cáo lợi nhuận thực tế.

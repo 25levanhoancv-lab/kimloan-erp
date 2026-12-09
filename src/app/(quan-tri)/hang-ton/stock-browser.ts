@@ -4,7 +4,7 @@ export type Access = { owner: boolean; allowed: Permission[] };
 export type View = 'inventory' | 'receipts' | 'sales' | 'counts';
 export const titles = { inventory: 'Tồn kho', receipts: 'Nhập hàng', sales: 'Hàng đã bán', counts: 'Kiểm kê' };
 export const kindNames = { receipt: 'Nhập hàng', sale_day: 'Bán theo ngày', sale_period: 'Bán theo kỳ', count: 'Kiểm kê', adjust: 'Điều chỉnh' };
-export type Item = { id: string; sku: string; name: string; opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null; inventoryValue:string|null };
+export type Item = { id: string; sku: string; name: string; opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null; inventoryValue:string|null; purchasePrice:string|null; retailPrice:string|null; retailValue:string|null };
 export type Doc = { id: string; code: string; kind: Kind; version: number; starts_at: string; ends_at: string | null;
   note: string; display_name: string; quantity: string; amount: string | null; canceled: boolean };
 export type DocLine = { product_id: string; sku: string; name: string; quantity: string; entered_total: string | null;
@@ -15,8 +15,9 @@ export type Detail = { document: Doc; lines: DocLine[]; showPrice: boolean;
   history: { operation: string; happened_at: string; reason: string; display_name: string }[] };
 export type Page<T> = { items: T[]; total: number; page: number };
 export type Inventory = Page<Item> & { clock: { opened_at: string; version: number } | null;
-  historicalOpening:{before_day:string}|null;valuationVisible:boolean;
-  summary: Omit<Item,'id'|'sku'|'name'|'opening'> & {knownQuantity:string;unknownCount:number;unknownSkus:string[];unknownValueCount:number} };
+  historicalOpening:{before_day:string}|null;valuationVisible:boolean;retailVisible:boolean;
+  summary: Omit<Item,'id'|'sku'|'name'|'opening'|'purchasePrice'|'retailPrice'> & {knownQuantity:string;unknownCount:number;unknownSkus:string[];unknownValueCount:number;
+    potentialGross:string|null;unknownPurchaseSkus:string[];unknownRetailSkus:string[];unknownGrossSkus:string[]} };
 
 export async function stockApi<T>(query: Record<string, string> = {}, payload?: object | FormData) {
   const response = await fetch('/api/kho?' + new URLSearchParams(query), {

@@ -213,3 +213,12 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
   .finance-filters :is(input,select) { width:100%; min-width:0; }
   .finance-kpi { padding:.8rem; }
 }
+
+.inventory-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-block:1rem; }
+.inventory-metrics .dashboard-card { min-width:0; overflow-wrap:anywhere; }
+.inventory-metrics .dashboard-card h2 { font-size:.94rem; }
+.inventory-metrics .dashboard-card strong { font-variant-numeric:tabular-nums; }
+.inventory-metrics strong.stock-metric-positive { color:#12593b; }
+.inventory-metrics strong.stock-metric-negative { color:#9c273d; }
+@media(max-width:760px) { .inventory-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:400px) { .inventory-metrics { grid-template-columns:minmax(0,1fr); } }

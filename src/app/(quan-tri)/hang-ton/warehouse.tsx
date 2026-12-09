@@ -7,6 +7,7 @@ import { ExcelPanel } from './excel-panel';
 import { PeriodPanel } from './period-panel';
 import { SalesPanel } from './sales-panel';
 import { stockTotal } from '../../../lib/stock-total';
+import { InventoryMetrics } from '../inventory-metrics';
 import { at, download, fmt, kindNames, money, stockApi, titles, type Access, type Detail, type Doc, type Inventory, type Item, type Page, type View } from './stock-browser';
 
 const tabs = [
@@ -109,13 +110,7 @@ export function Warehouse() {
     {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved} canExport={can('excelOut')}/>}
     {view==='sales'&&mayRead&&<SalesPanel revision={revision} canExport={can('excelOut')} onManual={id=>void show(id)}/>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
-    {overview && <div className="stock-summary">
-      {([
-        ['Đã nhập', overview.summary.received], ['Đã bán', overview.summary.sold],
-        [total!.title, total!.quantity], ['Điều chỉnh tăng / giảm', fmt(overview.summary.up) + ' / ' + fmt(overview.summary.down)],
-      ] as const).map(([label, value], index) => <div className="panel" key={label}><span>{label}</span><strong>{index === 3 ? value : fmt(value)}</strong>
-        {index===2&&total?.warning&&<small className="muted">{total.warning}</small>}</div>)}
-    </div>}
+    {overview && <InventoryMetrics inventory={overview}/>}
     {access && (mayRead || mayCreate) && <div className="stock-toolbar">
       {mayRead && view!=='sales' && <form className="search" onSubmit={event => { event.preventDefault(); setPage(1); setFilter({ ...input }); }}>
         <input aria-label="Tìm mã hoặc tên" placeholder="Tìm mã, tên hoặc chứng từ" maxLength={160} value={input.q} onChange={e => setInput({ ...input, q: e.target.value })}/>
@@ -144,14 +139,21 @@ export function Warehouse() {
       <p className="stock-table-meta">{overview.historicalOpening
         ? 'Tồn đầu lịch sử trước đợt nhập ngày '+overview.historicalOpening.before_day.split('-').reverse().join('/')+' · Giờ chưa xác định'
         : overview.clock?'Mốc tồn đầu: '+at(overview.clock.opened_at):'Ngày giờ tồn đầu chưa xác định.'}</p>
-      {overview.valuationVisible&&<p className="stock-table-meta">
-        <strong>{overview.summary.unknownValueCount>0?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn'}</strong>
-        {' · '+money(overview.summary.inventoryValue)}
-        {overview.summary.unknownValueCount>0&&<> · {overview.summary.unknownValueCount} mã chưa xác định giá trị</>}
-      </p>}
-      <div className="table-scroll"><table><thead><tr><th>Mã hàng</th><th>Sản phẩm</th><th>Tồn đầu</th><th>Nhập</th><th>Bán</th><th>Tăng</th><th>Giảm</th><th>Tồn</th><th>Giá trị tồn</th></tr></thead>
+      {overview.valuationVisible&&<p className="stock-table-meta">Đơn giá nhập lấy từ các phiếu nhập đã xác nhận có cùng đơn giá. Tổng cộng tính trên toàn bộ mã khớp bộ lọc.</p>}
+      <div className="table-scroll"><table><thead><tr><th>Mã hàng</th><th>Sản phẩm</th><th>Tồn đầu</th><th>Nhập</th><th>Bán</th><th>Tăng</th><th>Giảm</th><th>Tồn</th>
+        {overview.valuationVisible&&<><th>Đơn giá nhập</th><th>Giá trị tồn theo giá nhập</th></>}
+        {overview.retailVisible&&<><th>Đơn giá bán lẻ</th><th>Giá trị tồn theo giá bán</th></>}
+      </tr></thead>
         <tbody>{overview.items.map(item => <tr key={item.id}><td><button className="stock-link" type="button" onClick={() => { setStockAt(''); void showLedger(item.id); }}>{item.sku}</button></td><td>{item.name}</td>
-          {[item.opening,item.received,item.sold,item.up,item.down,item.quantity].map((value, index) => <td key={index}>{fmt(value)}</td>)}<td>{money(item.inventoryValue)}</td></tr>)}</tbody>
+          {[item.opening,item.received,item.sold,item.up,item.down,item.quantity].map((value, index) => <td key={index}>{fmt(value)}</td>)}
+          {overview.valuationVisible&&<><td>{money(item.purchasePrice)}</td><td>{money(item.inventoryValue)}</td></>}
+          {overview.retailVisible&&<><td>{money(item.retailPrice)}</td><td>{money(item.retailValue)}</td></>}
+        </tr>)}</tbody>
+        {overview.total>0&&<tfoot><tr><th scope="row" colSpan={3}>Tổng cộng</th>
+          {[overview.summary.received,overview.summary.sold,overview.summary.up,overview.summary.down,total?.quantity??null].map((value,index)=><td key={index}>{fmt(value)}</td>)}
+          {overview.valuationVisible&&<><td>—</td><td>{money(overview.summary.inventoryValue)}</td></>}
+          {overview.retailVisible&&<><td>—</td><td>{money(overview.summary.retailValue)}</td></>}
+        </tr></tfoot>}
       </table></div>
       {overview.items.length === 0 && <p className="empty muted">Không tìm thấy sản phẩm.</p>}
     </section>}

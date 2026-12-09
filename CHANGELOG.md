@@ -158,3 +158,5 @@
 - Sửa biểu mẫu cục bộ cấu hình ngrok. Kiểm tra nguồn và mã phiên biểu mẫu, chuyển mã qua kênh riêng cho PowerShell, xác minh bản mã hóa DPAPI trước khi lưu và hiển thị nguyên nhân khi lưu thất bại.
 
 - Thêm biểu mẫu cục bộ để lưu mã tài khoản zrok bằng Windows DPAPI. Đã kiểm thử với mã giả và tệp riêng trước khi kích hoạt tài khoản thật.
+
+- Tổng quan và Tồn kho dùng chung số tổng nhập, bán, tồn và giá trị tồn theo giá nhập lịch sử đã xác nhận hoặc giá bán lẻ hiện hành. Lợi nhuận gộp tiềm năng chỉ tính các mã có đủ hai đơn giá và số lượng tồn. Bảng tồn kho và Excel có đơn giá, giá trị và dòng tổng theo bộ lọc.

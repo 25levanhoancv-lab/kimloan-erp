@@ -46,19 +46,28 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
 });
 function localDate(date: Date | null) { return date ? timeFormat.format(date).replace(',', '') : null; }
 
-async function exportData(client: PoolClient, access: Access, query: URLSearchParams) {
+async function exportData(client: PoolClient, access: Access, query: URLSearchParams, retailVisible:boolean) {
   need(access, 'excelOut');
   const view = selected(query);
   requireView(access, view);
   const f = filters(query);
   if (view === 'inventory') {
-    const result = await inventory(client, access, f.search, 1, true);
+    const result = await inventory(client, access, f.search, 1, true,retailVisible);
     const total=stockTotal(result.summary,result.total);
-    const rows=result.items.map(row=>
-      [row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity??'Chưa xác định',row.inventoryValue??'Chưa xác định']);
-    rows.push([null,total.title,null,result.summary.received,result.summary.sold,null,null,total.quantity??'Chưa xác định',result.summary.inventoryValue]);
+    const headings=['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại'];
+    if(result.valuationVisible)headings.push('Đơn giá nhập','Giá trị tồn theo giá nhập');
+    if(result.retailVisible)headings.push('Đơn giá bán lẻ','Giá trị tồn theo giá bán');
+    const rows=result.items.map(row=>[row.sku,row.name,row.opening,row.received,row.sold,row.up,row.down,row.quantity??'Chưa xác định',
+      ...(result.valuationVisible?[row.purchasePrice,row.inventoryValue]:[]),
+      ...(result.retailVisible?[row.retailPrice,row.retailValue]:[])]);
+    rows.push([null,'Tổng cộng',null,result.summary.received,result.summary.sold,result.summary.up,result.summary.down,total.quantity??'Chưa xác định',
+      ...(result.valuationVisible?[null,result.summary.inventoryValue]:[]),
+      ...(result.retailVisible?[null,result.summary.retailValue]:[])]);
     if(total.warning) rows.push([null,total.warning]);
-    return xlsx(['Mã','Sản phẩm','Tồn đầu','Nhập','Bán','Tăng','Giảm','Tồn hiện tại','Giá trị tồn'],rows,'KIMLOAN-ton-kho');
+    if(result.retailVisible)rows.push([null,'Lợi nhuận gộp tiềm năng từ hàng tồn',result.summary.potentialGross]);
+    if(result.valuationVisible&&result.summary.unknownPurchaseSkus.length)rows.push([null,'Giá trị theo giá nhập chỉ gồm các mã đủ dữ liệu.']);
+    if(result.retailVisible&&result.summary.unknownGrossSkus.length)rows.push([null,'Lợi nhuận tiềm năng chỉ gồm các mã có đủ tồn kho và cả hai đơn giá.']);
+    return xlsx(headings,rows,'KIMLOAN-ton-kho');
   }
   if(view==='sales') {
     const report=await salesReport(client,access,query,true);
@@ -143,7 +152,7 @@ export async function GET(request: Request) {
           return template(kind);
         }
         case 'export':
-          return exportData(client, access, query);
+          return exportData(client, access, query,actor.role==='owner');
         case 'excelHistory':
           need(access, 'excelIn');
           return json({ items: (await client.query(`
@@ -153,7 +162,7 @@ export async function GET(request: Request) {
         default: {
           const view = selected(query);
           const f = filters(query);
-          return json(view === 'inventory' ? await inventory(client, access, f.search, f.page)
+          return json(view === 'inventory' ? await inventory(client, access, f.search, f.page,false,actor.role==='owner')
             : await listDocuments(client, access, view, f));
         }
       }

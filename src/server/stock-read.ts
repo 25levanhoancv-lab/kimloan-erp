@@ -33,9 +33,10 @@ export async function settings(client: PoolClient, actor: Account) {
 
 type InventoryRow = Item & {
   opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null; inventoryValue: string|null;
+  purchasePrice:string|null;retailPrice:string|null;retailValue:string|null;
 };
 
-async function allInventory(client: PoolClient, search: string, valuationVisible: boolean) {
+async function allInventory(client: PoolClient, search: string, valuationVisible: boolean, retailVisible=false) {
   const rows = (await client.query<InventoryRow>(`
     WITH untimed AS (
       SELECT (item->>'id')::bigint AS product_id,(item->>'sold')::bigint AS sold
@@ -71,19 +72,25 @@ async function allInventory(client: PoolClient, search: string, valuationVisible
         LEFT JOIN untimed u ON u.product_id=p.id
     )
     SELECT p.id,p.sku,p.name,p.opening::text,p.received::text,p.sold::text,p.up::text,p.down::text,
-      balance.quantity::text,(balance.quantity*h.unit_price)::text AS "inventoryValue"
+      balance.quantity::text,h.unit_price::text AS "purchasePrice",price.retail_price::text AS "retailPrice",
+      (balance.quantity::numeric*h.unit_price)::text AS "inventoryValue",
+      (balance.quantity::numeric*price.retail_price)::text AS "retailValue"
     FROM balances p LEFT JOIN historical_prices h ON h.product_id=p.id
+    LEFT JOIN LATERAL (
+      SELECT retail_price FROM product_prices
+      WHERE $3::boolean AND product_id=p.id ORDER BY effective_at DESC,id DESC LIMIT 1
+    ) price ON true
     CROSS JOIN LATERAL (SELECT p.opening+p.received-p.sold+p.up-p.down AS quantity) balance
     WHERE $1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0
     ORDER BY ${skuOrder}
-  `, [search,valuationVisible])).rows;
+  `, [search,valuationVisible,retailVisible])).rows;
   return rows;
 }
 
-export async function inventory(client: PoolClient, access: Access, search: string, page: number, exportAll = false) {
+export async function inventory(client: PoolClient, access: Access, search: string, page: number, exportAll = false, retailVisible=false) {
   need(access, 'stock');
   const valuationVisible=access('purchase');
-  const rows = await allInventory(client, search, valuationVisible);
+  const rows = await allInventory(client, search, valuationVisible,retailVisible);
   check(!exportAll || rows.length <= 2000, 'Hãy thu hẹp bộ lọc để xuất tối đa 2.000 sản phẩm.');
   const summary = { received: 0n, sold: 0n, up: 0n, down: 0n, quantity: 0n };
   for (const item of rows) {
@@ -97,16 +104,23 @@ export async function inventory(client: PoolClient, access: Access, search: stri
   const unknownSkus=rows.filter(item=>item.quantity===null).map(item=>item.sku);
   const valued=rows.filter(item=>item.inventoryValue!==null);
   const inventoryValue=valued.length?String(valued.reduce((sum,item)=>sum+BigInt(item.inventoryValue!),0n)):null;
+  const retailRows=rows.filter(item=>item.retailValue!==null);
+  const pairedRows=retailRows.filter(item=>item.inventoryValue!==null);
+  const retailValue=retailRows.length?String(retailRows.reduce((sum,item)=>sum+BigInt(item.retailValue!),0n)):null;
+  const potentialGross=pairedRows.length?String(pairedRows.reduce((sum,item)=>sum+BigInt(item.retailValue!)-BigInt(item.inventoryValue!),0n)):null;
   const clock = (await client.query('SELECT opened_at,version FROM warehouse_clock')).rows[0] ?? null;
   const historicalOpening = (await client.query<{before_day:string}>(`
     SELECT to_char((after_data->>'openingBefore')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS before_day
     FROM stock_audit WHERE entity='period' AND operation='close-unknown' ORDER BY id LIMIT 1
   `)).rows[0] ?? null;
   return {
-    clock,historicalOpening,valuationVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
+    clock,historicalOpening,valuationVisible,retailVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
       knownQuantity: String(summary.quantity), unknownCount: unknownSkus.length,unknownSkus,
-      quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length },
+      quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length,
+      retailValue,potentialGross,unknownRetailSkus:rows.filter(item=>item.retailValue===null).map(item=>item.sku),
+      unknownGrossSkus:rows.filter(item=>item.retailValue===null||item.inventoryValue===null).map(item=>item.sku),
+      unknownPurchaseSkus:rows.filter(item=>item.inventoryValue===null).map(item=>item.sku) },
   };
 }
 

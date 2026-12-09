@@ -6,7 +6,7 @@ import { inventory } from '../../server/stock-read';
 import { transaction } from '../../server/stock-ledger';
 import { dashboardMetrics } from '../../server/dashboard';
 import { money } from '../format';
-import { stockTotal } from '../../lib/stock-total';
+import { InventoryMetrics } from './inventory-metrics';
 import { profitReport } from '../../server/profit-report';
 import { netProfitLabel } from '../../lib/profit-formula';
 import { periods } from '../../server/stock-period';
@@ -16,7 +16,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
   const account = await requireUser();
   const result = account.role === 'owner' ? await listProducts('', 1) : null;
   const metrics = account.role === 'owner' ? await dashboardMetrics() : null;
-  const stock = metrics ? await transaction(client=>inventory(client,()=>true,'',1)) : null;
+  const stock = metrics ? await transaction(client=>inventory(client,()=>true,'',1,false,true)) : null;
   const {tu,den,ky,phamvi}=await searchParams;
   const valid=(day?:string)=>!day||/^[1-9]\d{3}-\d{2}-\d{2}$/.test(day)&&new Date(day+'T00:00Z').toJSON()?.slice(0,10)===day;
   const filterValid=valid(tu)&&valid(den)&&(!tu||!den||tu<=den);
@@ -24,7 +24,6 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
     receipts:(await listDocuments(client,()=>true,'receipts',{search:'',from:null,to:null,page:1})).items.slice(0,5)})):null;
   const profit=metrics?await profitReport(filterValid?tu:undefined,filterValid?den:undefined,ky,!ky&&!tu&&!den&&phamvi!=='all'):null;
   const profitScope=new URLSearchParams(profit?.period?{ky:profit.period}:tu||den?{tu:tu??'',den:den??''}:{phamvi:'all'});
-  const total = stock ? stockTotal(stock.summary,stock.total) : null;
   const peak = metrics?.series.reduce((max,day)=>Math.max(max,Number(day.revenue??0),Number(day.expense??0)),1) ?? 1;
   const business = process.env.KIMLOAN_DB_NAME === 'kimloan_business_tuy_loan';
   return <>
@@ -50,16 +49,12 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
           ['Doanh thu thực tế',profit?.revenue??null,true],['Doanh thu lý thuyết',profit?.sale??null,true],
           ['Lợi nhuận gộp thực tế',profit?.actual??null,true],['Khuyến mãi và mất hàng',profit?.gap??null,true],
           ['Chi phí đã ghi',profit?.expenses??null,true],
-          [netProfitLabel,profit?.net??null,true],['Số lượng nhập',metrics.totals.received,false],
-          ['Số lượng bán',metrics.totals.sold,false],
-          [stock?.summary.unknownValueCount?'Tổng giá trị tồn đã xác định':'Tổng giá trị tồn',stock?.summary.inventoryValue??null,true],
+          [netProfitLabel,profit?.net??null,true],
         ].map(([title,value,inVnd])=><div className="panel dashboard-card" key={String(title)}>
           <h2>{title}</h2><strong>{typeof value !== 'string' ? 'Chưa xác định' : inVnd ? money(value) : BigInt(value).toLocaleString('vi-VN')}</strong>
         </div>)}
-        {total&&<div className="panel dashboard-card"><h2>{total.title}</h2>
-          <strong>{total.quantity===null?'Chưa xác định':BigInt(total.quantity).toLocaleString('vi-VN')}</strong>
-          {total.warning&&<small className="muted">{total.warning}</small>}</div>}
       </section>
+      {stock&&<section className="history"><InventoryMetrics inventory={stock}/></section>}
       {profit?.conflictingRevenue&&<p className="notice">Doanh thu lũy kế chờ đối soát giữa số theo ngày và số đã chốt theo kỳ.</p>}
       {profit&&<section className="dashboard-grid history">
         <article className="panel"><h2>Phân tích lợi nhuận</h2>
