@@ -5,10 +5,12 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { database } from './db';
 import { requestOrigin } from '../lib/request-origin';
+import { createCloudLoginLimiter } from '../lib/cloud-login-limit';
 
 const derive = promisify(scrypt);
 const cookieName = 'kimloan_session';
 const duration = 8 * 60 * 60;
+const allowCloudLogin = createCloudLoginLimiter();
 export type Account = { id: string; display_name: string; role: 'owner' | 'manager' };
 
 function digest(token: string) {
@@ -18,6 +20,7 @@ function digest(token: string) {
 export async function signIn(username: string, password: string) {
   const origin = requestOrigin(await headers());
   if (!origin) return false;
+  if (process.env.KIMLOAN_DB_URL && !allowCloudLogin(username)) return false;
   const result = await database().query<Account & { password_hash: string }>(
     'SELECT id, display_name, role, password_hash FROM users WHERE username = $1 AND active', [username],
   );

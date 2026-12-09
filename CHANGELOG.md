@@ -169,3 +169,7 @@
 
 - Bổ sung giám sát khởi động lại ERP, ngrok và PostgreSQL cục bộ, cùng cơ chế chống chạy trùng.
 - Thêm cấu hình kết nối PostgreSQL qua TLS cho Cloud và tài liệu chuyển đổi. Cloud chưa nhận dữ liệu kinh doanh.
+
+## Bảo vệ đăng nhập trên Cloud
+
+- Giới hạn số lần thử đăng nhập theo tài khoản và toàn dịch vụ trên Cloud. Cơ chế có cửa sổ một phút và khởi tạo lại khi tiến trình khởi động.
