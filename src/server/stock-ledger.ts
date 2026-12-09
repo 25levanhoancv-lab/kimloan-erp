@@ -87,9 +87,10 @@ export async function untimedPeriod(client:PoolClient,id:string) {
 
 export async function movements(client: PoolClient, id: string, exclude?: string): Promise<Movement[]> {
   const orders = (await client.query<EntryRow>(`
-    SELECT d.id,d.version,d.kind,d.starts_at,d.ends_at,l.quantity,d.code
+    SELECT d.id,d.version,d.kind,coalesce(d.stock_effective_at,d.starts_at) AS starts_at,d.ends_at,l.quantity,d.code
     FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
     WHERE l.product_id=$1 AND d.kind<>'count' AND NOT d.canceled AND ($2::bigint IS NULL OR d.id<>$2)
+      AND (d.receipt_reconciliation IS NULL OR d.receipt_reconciliation='additional')
     ORDER BY d.id
   `, [id, exclude ?? null])).rows;
   const adjustments = (await client.query<AdjustmentRow>(`

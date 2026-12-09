@@ -161,7 +161,7 @@ export function Warehouse() {
       <div className="table-scroll"><table><thead><tr><th>Mã chứng từ</th><th>Loại</th><th>Thời điểm bắt đầu</th><th>Số lượng</th>
         {docs.showPrice && <th>{view === 'sales' ? 'Doanh thu lý thuyết' : 'Giá trị đợt nhập'}</th>}<th>Người nhập</th><th>Trạng thái</th></tr></thead>
         <tbody>{docs.items.map(item => <tr key={item.id}><td><button className="stock-link" type="button" onClick={() => void show(item.id)}>{item.code}</button></td><td>{kindNames[item.kind]}</td>
-          <td>{at(item.starts_at)}</td><td>{fmt(item.quantity)}</td>{docs.showPrice && <td>{money(item.amount)}</td>}<td>{item.display_name}</td><td>{item.canceled ? 'Đã hủy' : 'Có hiệu lực'}</td></tr>)}</tbody>
+          <td>{at(item.starts_at)}</td><td>{fmt(item.quantity)}</td>{docs.showPrice && <td>{money(item.amount)}</td>}<td>{item.display_name}</td><td>{item.canceled ? 'Đã hủy' : item.receipt_reconciliation==='pending'?'Chờ đối soát tồn kho':'Có hiệu lực'}</td></tr>)}</tbody>
       </table></div>
       {docs.items.length === 0 && <p className="empty muted">Chưa có chứng từ phù hợp.</p>}
     </section>}
@@ -190,6 +190,13 @@ export function Warehouse() {
       </div></div>
       <p>{at(detail.document.starts_at)}{detail.document.ends_at ? ' đến trước ' + at(detail.document.ends_at) : ''} · {detail.document.display_name}
         {detail.document.canceled ? ' · Đã hủy' : ''}</p>
+      {!detail.document.canceled&&detail.document.receipt_reconciliation==='pending'&&<div className="notice">
+        <p>Phiếu đã ghi trong lịch sử nhập. Xác nhận hàng đã nằm trong số tồn kiểm kê gần nhất hay chưa để tránh cộng trùng.</p>
+        {access?.owner&&<div className="actions">{([true,false] as const).map(reflected=><button key={String(reflected)} className="button secondary"
+          onClick={()=>{const reason=window.prompt(reflected?'Ghi căn cứ hàng đã nằm trong tồn kiểm kê:':'Ghi căn cứ hàng chưa nằm trong tồn kiểm kê:');
+            if(reason?.trim())void change({op:'receipt-reconcile',id:detail.document.id,version:String(detail.document.version),reflected,reason});}}>
+          {reflected?'Đã tính trong kiểm kê':'Chưa tính trong kiểm kê'}</button>)}</div>}
+      </div>}
       {detail.document.note && <p className="muted">{detail.document.note}</p>}
       {detailKind?.startsWith('sale_') && <p className="muted">Giá vốn: Chưa xác định.</p>}
       <div className="table-scroll"><table><thead><tr><th>Mã</th><th>Sản phẩm</th><th>{detailKind === 'sale_period' ? 'Số đã bổ sung' : 'Số lượng'}</th>

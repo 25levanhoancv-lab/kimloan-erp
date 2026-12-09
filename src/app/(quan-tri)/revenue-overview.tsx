@@ -41,12 +41,12 @@ function charts(points:Point[]){
   </div>;
 }
 
-export function RevenueOverview({canWrite,canExport}:{canWrite:boolean;canExport:boolean}) {
+export function RevenueOverview({canWrite,canExport,currentMonth=false}:{canWrite:boolean;canExport:boolean;currentMonth?:boolean}) {
   const [snapshot,setSnapshot]=useState<Snapshot>();
   const [rows,setRows]=useState<Row[]>([]);
   const [page,setPage]=useState(1);
-  const [query,setQuery]=useState('');
-  const [preset,setPreset]=useState('all');
+  const [query,setQuery]=useState(()=>{const today=localDay();return currentMonth?'tu='+today.slice(0,7)+'-01&den='+today:'';});
+  const [preset,setPreset]=useState(currentMonth?'month':'all');
   const [revision,setRevision]=useState(0);
   const [issue,setIssue]=useState('');
   const [notice,setNotice]=useState('');
@@ -79,7 +79,7 @@ export function RevenueOverview({canWrite,canExport}:{canWrite:boolean;canExport
       if(preset==='month'||preset==='previous'){
         start.setUTCDate(1);
         if(preset==='previous')start.setUTCMonth(start.getUTCMonth()-1);
-        end.setTime(+start);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);
+        if(preset==='previous'){end.setTime(+start);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);}
       }
       params.set('tu',start.toISOString().slice(0,10));params.set('den',end.toISOString().slice(0,10));
     }

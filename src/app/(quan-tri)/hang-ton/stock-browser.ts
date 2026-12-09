@@ -6,7 +6,8 @@ export const titles = { inventory: 'Tồn kho', receipts: 'Nhập hàng', sales:
 export const kindNames = { receipt: 'Nhập hàng', sale_day: 'Bán theo ngày', sale_period: 'Bán theo kỳ', count: 'Kiểm kê', adjust: 'Điều chỉnh' };
 export type Item = { id: string; sku: string; name: string; opening: string | null; received: string; sold: string; up: string; down: string; quantity: string | null; inventoryValue:string|null; purchasePrice:string|null; retailPrice:string|null; retailValue:string|null };
 export type Doc = { id: string; code: string; kind: Kind; version: number; starts_at: string; ends_at: string | null;
-  note: string; display_name: string; quantity: string; amount: string | null; canceled: boolean };
+  note: string; display_name: string; quantity: string; amount: string | null; canceled: boolean;
+  receipt_reconciliation:'pending'|'reflected'|'additional'|null };
 export type DocLine = { product_id: string; sku: string; name: string; quantity: string; entered_total: string | null;
   system_quantity: string | null; unit_price: string | null; amount: string | null; reason: string; adjustment: string | null;
   adjustment_reason: string | null; requested_at: string | null; approved_at: string | null;
@@ -16,6 +17,7 @@ export type Detail = { document: Doc; lines: DocLine[]; showPrice: boolean;
 export type Page<T> = { items: T[]; total: number; page: number };
 export type Inventory = Page<Item> & { clock: { opened_at: string; version: number } | null;
   historicalOpening:{before_day:string}|null;valuationVisible:boolean;retailVisible:boolean;
+  pendingReceipts:{code:string;quantity:string}[];
   summary: Omit<Item,'id'|'sku'|'name'|'opening'|'purchasePrice'|'retailPrice'> & {knownQuantity:string;unknownCount:number;unknownSkus:string[];unknownValueCount:number;
     potentialGross:string|null;unknownPurchaseSkus:string[];unknownRetailSkus:string[];unknownGrossSkus:string[]} };
 

@@ -52,6 +52,7 @@ export async function countReport(client:PoolClient,actor:Account,ref:string) {
 export async function closePeriod(client: PoolClient, actor: Account, data: Record<string,unknown>, confirm: boolean) {
   check(actor.role==='owner','Chỉ chủ dự án được xem và chốt kỳ kiểm kê.',403);
   const cutoff=moment(data.cutoff);
+  const actualRevenue=data.actualRevenue==null||data.actualRevenue===''?null:integer(data.actualRevenue,'Doanh thu thực tế của kỳ');
   const end=Date.parse(cutoff);
   check(end<=Date.now(),'Mốc kiểm kê không thể ở tương lai.');
   check(Array.isArray(data.lines)&&data.lines.length>0&&data.lines.length<=250,'Nhập từ 1 đến 250 mã.');
@@ -73,6 +74,7 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
   const effective=new Date(end-1).toISOString();
   const items=[];
   const issues=[];
+  const priorPeriod=(await periods(client,actor))[0];
   for(const p of products) {
     const base=await opening(client,p.id);
     const [prior]=(await client.query<{at:Date;quantity:string}>(`
@@ -82,7 +84,8 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
     const first=await untimedPeriod(client,p.id);
     check(!first?.cutoffDate||first.cutoff||localStockDay(cutoff)>first.cutoffDate,
       'Kỳ tiếp theo phải sau ngày kiểm kê trước khi chưa biết giờ của kỳ trước.',409);
-    const start=prior?.at.toISOString()??first?.cutoff??first?.anchor??base?.at;
+    const dateOnlyBoundary=first?.cutoffDate?new Date(Date.parse(first.cutoffDate+'T00:00:00+07:00')+86400000-1).toISOString():null;
+    const start=prior?.at.toISOString()??first?.cutoff??dateOnlyBoundary??first?.anchor??base?.at;
     check(base&&start&&start<effective,'Chưa có tồn đầu hoặc ngày kiểm kê phải sau mốc chốt của '+p.sku+'.',409);
     const ledger=await movements(client,p.id);
     check(!ledger.some(m=>m.end&&((m.start<start&&m.end>start)||(m.start<=cutoff&&m.end>cutoff))),
@@ -97,6 +100,10 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
     const adj=sum('adjust');
     const increases=period.filter(m=>m.kind==='adjust'&&BigInt(m.quantity)>0n).reduce((a,m)=>a+BigInt(m.quantity),0n);
     const initial=BigInt(prior?.quantity??first?.actual??base.quantity);
+    const unresolved=await client.query(`SELECT d.code FROM stock_documents d JOIN stock_document_lines l
+      ON l.document_id=d.id AND l.version=d.version
+      WHERE d.receipt_reconciliation='pending' AND NOT d.canceled AND l.product_id=$1 AND d.starts_at<=$2`,[p.id,cutoff]);
+    if(unresolved.rowCount)issues.push(p.sku+': còn phiếu nhập chờ đối soát ('+unresolved.rows.map(row=>row.code).join(', ')+').');
     const available=initial+received+adj;
     const actual=BigInt(entries.get(p.sku)!);
     const sold=available-actual, additional=sold-manual;
@@ -105,11 +112,15 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
     const receipts=(await client.query<{code:string;at:Date;quantity:string;price:string|null}>(`
       SELECT d.code,d.starts_at AS at,l.quantity,l.unit_price AS price
       FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
-      WHERE d.kind='receipt' AND NOT d.canceled AND l.product_id=$1 AND d.starts_at>$2 AND d.starts_at<=$3
+      WHERE d.kind='receipt' AND NOT d.canceled AND l.product_id=$1 AND
+        (d.receipt_reconciliation IS NULL OR d.receipt_reconciliation='additional')
+        AND coalesce(d.stock_effective_at,d.starts_at)>$2 AND coalesce(d.stock_effective_at,d.starts_at)<=$3
       ORDER BY d.starts_at,d.id`,[p.id,start,cutoff])).rows;
     const historical=(await client.query<{price:string|null}>(`SELECT DISTINCT l.unit_price AS price
       FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
-      WHERE d.kind='receipt' AND NOT d.canceled AND l.product_id=$1 AND d.starts_at>$2 AND d.starts_at<=$3`,[p.id,base.at,cutoff])).rows;
+      WHERE d.kind='receipt' AND NOT d.canceled AND l.product_id=$1 AND
+        (d.receipt_reconciliation IS NULL OR d.receipt_reconciliation='additional')
+        AND coalesce(d.stock_effective_at,d.starts_at)>$2 AND coalesce(d.stock_effective_at,d.starts_at)<=$3`,[p.id,base.at,cutoff])).rows;
     const buy=base.quantity==='0'&&historical.length===1&&
       !ledger.some(m=>m.kind==='adjust'&&m.start>base.at&&m.start<=cutoff&&BigInt(m.quantity)>0n)?historical[0].price:null;
     const saleIds=period.filter(m=>m.kind==='sale_day'||m.kind==='sale_period').map(m=>m.id);
@@ -132,8 +143,17 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
       inventoryValue:historical.length===1&&historical[0].price!==null?String(actual*BigInt(historical[0].price)):null,
       ledgerHash:checksum(ledger)});
   }
-  const token=checksum({cutoff,items,issues});
-  if(!confirm)return {cutoff,items,issues,token};
+  const priorDay=priorPeriod?.cutoff?localStockDay(new Date(priorPeriod.cutoff).toISOString()):priorPeriod?.cutoffDate;
+  const revenueStart=priorDay?new Date(Date.parse(priorDay+'T00:00:00Z')+86400000).toISOString().slice(0,10):
+    items.map(item=>localStockDay(item.start)).sort()[0];
+  const revenueEnd=localStockDay(cutoff);
+  if(actualRevenue!==null){
+    if(priorPeriod&&!priorDay||revenueStart>revenueEnd)issues.push('Chưa xác định được khoảng ngày để ghi doanh thu thực tế của kỳ.');
+    else if((await client.query('SELECT 1 FROM finance_period_revenue WHERE starts_on<=$2 AND ends_on>=$1 LIMIT 1',
+      [revenueStart,revenueEnd])).rowCount)issues.push('Khoảng ngày đã có doanh thu theo kỳ. Cần đối soát trước khi chốt.');
+  }
+  const token=checksum({cutoff,items,issues,actualRevenue});
+  if(!confirm)return {cutoff,items,issues,token,actualRevenue};
   check(issues.length===0&&data.token===token,'Dữ liệu đã đổi hoặc còn sai lệch. Hãy xem trước lại.',409);
   const create=async(kind:string,start:string,endAt:string|null)=>
     (await client.query<{id:string}>(`INSERT INTO stock_documents(kind,code,starts_at,ends_at,note,actor_id)
@@ -147,5 +167,7 @@ export async function closePeriod(client: PoolClient, actor: Account, data: Reco
       VALUES($1,1,$2,$3,$3)`,[countId,item.id,item.actual]);
   }
   await audit(client,actor,'period',countId,'close',null,{cutoff,code,items,saleId});
+  if(actualRevenue!==null)await client.query(`INSERT INTO finance_period_revenue(period_ref,starts_on,ends_on,amount,confirmed_by,resolution)
+    VALUES($1,$2,$3,$4,$5,'period')`,[code,revenueStart,revenueEnd,actualRevenue,actor.id]);
   return {message:'Đã chốt '+code+'.',id:countId};
 }

@@ -43,7 +43,8 @@ async function allInventory(client: PoolClient, search: string, valuationVisible
       FROM stock_audit a CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
       WHERE a.entity='period' AND a.operation='close-unknown'
     ), activity AS (
-      SELECT l.product_id,d.kind,d.starts_at,l.quantity
+      SELECT l.product_id,CASE WHEN d.receipt_reconciliation IN ('pending','reflected') THEN 'receipt_excluded' ELSE d.kind END AS kind,
+        coalesce(d.stock_effective_at,d.starts_at) AS starts_at,l.quantity
       FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
       WHERE NOT d.canceled AND d.kind<>'count'
       UNION ALL
@@ -51,7 +52,8 @@ async function allInventory(client: PoolClient, search: string, valuationVisible
       FROM stock_adjustments a JOIN stock_documents d ON d.id=a.count_id WHERE a.approved_at IS NOT NULL
     ), totals AS (
       SELECT a.product_id,
-        SUM(a.quantity) FILTER (WHERE a.kind='receipt') AS received,
+        SUM(a.quantity) FILTER (WHERE a.kind IN ('receipt','receipt_excluded')) AS received,
+        SUM(a.quantity) FILTER (WHERE a.kind='receipt') AS stocked,
         SUM(a.quantity) FILTER (WHERE a.kind LIKE 'sale_%') AS sold,
         SUM(a.quantity) FILTER (WHERE a.kind='adjust' AND a.quantity>0) AS up,
         -SUM(a.quantity) FILTER (WHERE a.kind='adjust' AND a.quantity<0) AS down
@@ -62,11 +64,12 @@ async function allInventory(client: PoolClient, search: string, valuationVisible
       SELECT l.product_id,CASE WHEN count(*)=count(l.unit_price) AND count(DISTINCT l.unit_price)=1
         THEN min(l.unit_price) END AS unit_price
       FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
-      WHERE $2::boolean AND d.kind='receipt' AND NOT d.canceled
+      WHERE $2::boolean AND d.kind='receipt' AND NOT d.canceled AND
+        (d.receipt_reconciliation IS NULL OR d.receipt_reconciliation='additional')
       GROUP BY l.product_id
     ), balances AS (
       SELECT p.id,p.sku,p.name,CASE WHEN u.product_id IS NOT NULL THEN 0 ELSE o.quantity END AS opening,
-        coalesce(t.received,0) AS received,coalesce(t.sold,0)+coalesce(u.sold,0) AS sold,
+        coalesce(t.received,0) AS received,coalesce(t.stocked,0) AS stocked,coalesce(t.sold,0)+coalesce(u.sold,0) AS sold,
         coalesce(t.up,0) AS up,coalesce(t.down,0) AS down
       FROM products p LEFT JOIN opening_stock o ON p.id=o.product_id LEFT JOIN totals t ON t.product_id=p.id
         LEFT JOIN untimed u ON u.product_id=p.id
@@ -80,7 +83,7 @@ async function allInventory(client: PoolClient, search: string, valuationVisible
       SELECT retail_price FROM product_prices
       WHERE $3::boolean AND product_id=p.id ORDER BY effective_at DESC,id DESC LIMIT 1
     ) price ON true
-    CROSS JOIN LATERAL (SELECT p.opening+p.received-p.sold+p.up-p.down AS quantity) balance
+    CROSS JOIN LATERAL (SELECT p.opening+p.stocked-p.sold+p.up-p.down AS quantity) balance
     WHERE $1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0
     ORDER BY ${skuOrder}
   `, [search,valuationVisible,retailVisible])).rows;
@@ -113,8 +116,14 @@ export async function inventory(client: PoolClient, access: Access, search: stri
     SELECT to_char((after_data->>'openingBefore')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS before_day
     FROM stock_audit WHERE entity='period' AND operation='close-unknown' ORDER BY id LIMIT 1
   `)).rows[0] ?? null;
+  const pendingReceipts=(await client.query<{code:string;quantity:string}>(`
+    SELECT d.code,sum(l.quantity)::text AS quantity FROM stock_documents d
+    JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version JOIN products p ON p.id=l.product_id
+    WHERE d.receipt_reconciliation='pending' AND NOT d.canceled
+      AND ($1='' OR strpos(lower(p.sku),lower($1))>0 OR strpos(lower(p.name),lower($1))>0)
+    GROUP BY d.id ORDER BY d.starts_at,d.id`,[search])).rows;
   return {
-    clock,historicalOpening,valuationVisible,retailVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
+    clock,historicalOpening,pendingReceipts,valuationVisible,retailVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
       knownQuantity: String(summary.quantity), unknownCount: unknownSkus.length,unknownSkus,
       quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length,

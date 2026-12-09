@@ -2,11 +2,14 @@ import 'server-only';
 import type { PoolClient } from 'pg';
 import type { Account } from './auth';
 import { check, identifier, openingInput, permissions, record, text, type Entry, type Kind, type Permission } from './stock-input';
-import { assertStock, audit, checksum, ensureEditableHistory, ensureUnclosed, mapProducts, movements, need, opening, overlaps, stockSummary, untimedPeriod, type Access, type Movement } from './stock-ledger';
+import { assertStock, audit, checksum, ensureEditableHistory, ensureUnclosed, localStockDay, mapProducts, movements, need, opening, overlaps, stockSummary, untimedPeriod, type Access, type Movement } from './stock-ledger';
+import { periods } from './stock-period';
 
 type DocumentRow = {
   id: string; kind: Kind; version: number; starts_at: Date; ends_at: Date | null;
   code: string; note: string; canceled: boolean;
+  receipt_reconciliation:'pending'|'reflected'|'additional'|null;
+  stock_effective_at:Date|null;
 };
 type StoredLine = { product_id: string; quantity: string; unit_price: string | null };
 type Planned = { sku: string; id: string; quantity: string; price: string | null; entered: string | null; known: string; system: string | null; fingerprint: string | null; reason: string };
@@ -68,16 +71,32 @@ export async function planEntry(client: PoolClient, access: Access, input: Entry
   canWrite(access, input.kind, Boolean(input.id));
   check(!input.code.startsWith('KKKY-'),'Mã KKKY dành cho kỳ kiểm kê đã chốt.',409);
   const { old, lines: previous } = await previousDocument(client, input);
+  const [latest]=input.kind==='receipt'?(await client.query<{at:Date|null;day:string|null}>(`
+    SELECT coalesce(d.starts_at,(stamp.after_data->>'cutoff')::timestamptz) AS at,
+      day.after_data->>'date' AS day
+    FROM stock_audit a LEFT JOIN stock_documents d ON d.id::text=a.entity_id AND d.kind='count'
+    LEFT JOIN LATERAL (SELECT after_data FROM stock_audit WHERE entity='period' AND entity_id=a.entity_id AND operation='date' ORDER BY id DESC LIMIT 1) stamp ON true
+    LEFT JOIN LATERAL (SELECT after_data FROM stock_audit WHERE entity='period' AND entity_id=a.entity_id AND operation='date-day' ORDER BY id DESC LIMIT 1) day ON true
+    WHERE a.entity='period' AND a.operation IN ('close','close-unknown')
+    ORDER BY coalesce(d.starts_at,(stamp.after_data->>'cutoff')::timestamptz,(day.after_data->>'date')::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') DESC NULLS LAST,a.id DESC LIMIT 1`)).rows:[];
+  const receiptState=old?old.receipt_reconciliation:latest&&
+    (latest.at?input.start<=latest.at.toISOString():!latest.day||localStockDay(input.start)<=latest.day)?'pending':null;
+  const stockAt=old?.stock_effective_at?.toISOString()??null;
+  const stockExcluded=receiptState==='pending'||receiptState==='reflected';
+  check(old?.receipt_reconciliation!=='reflected','Phiếu đã nằm trong tồn kiểm kê, cần đối soát trước khi sửa.',409);
+  check(!old||old.kind!=='receipt'||old.starts_at.toISOString()===input.start||(!receiptState&&
+    (!latest||(latest.at?input.start>latest.at.toISOString():latest.day&&localStockDay(input.start)>latest.day))),
+    'Ngày của phiếu nhập lịch sử cần được đối soát trước khi thay đổi.',409);
   const duplicate = (await client.query('SELECT 1 FROM stock_documents WHERE kind=$1 AND code=$2 AND ($3::bigint IS NULL OR id<>$3)',
     [input.kind, input.code, input.id])).rowCount;
   check(!duplicate, 'Mã chứng từ đã được sử dụng.', 409);
   const map = await mapProducts(client, input.lines.map(line => line.sku));
   const plan: Planned[] = [];
   if (old) {
-    const oldStart = old.starts_at.toISOString();
+    const oldStart = old.stock_effective_at?.toISOString()??old.starts_at.toISOString();
     const oldEnd = old.ends_at?.toISOString() ?? null;
     for (const line of previous) {
-      await ensureEditableHistory(client, line.product_id, oldStart);
+      if(!stockExcluded)await ensureEditableHistory(client, line.product_id, oldStart);
       const ledger = await movements(client, line.product_id, old.id);
       if (old.kind !== 'receipt') {
         check(!ledger.some(row => row.kind === 'sale_period' && (
@@ -94,7 +113,8 @@ export async function planEntry(client: PoolClient, access: Access, input: Entry
     const { id } = map.get(line.sku)!;
     const base = await opening(client, id);
     const ledger = [...await movements(client, id, old?.id), ...(staged?.get(id) ?? [])];
-    const { start, end, kind } = input;
+    const { end, kind } = input;
+    const start=stockAt??input.start;
     let quantity = line.quantity;
     let known = 0n;
     let system: string | null = null;
@@ -104,7 +124,7 @@ export async function planEntry(client: PoolClient, access: Access, input: Entry
       check(snapshot?.quantity != null, 'Không xác định được tồn tại giờ kiểm kê của ' + line.sku + '. Hãy đối soát tồn đầu hoặc kỳ bán cắt qua mốc này.', 409);
       system = snapshot.quantity;
       fingerprint = snapshot.hash;
-    } else {
+    } else if(!stockExcluded) {
       const clock = base?.at ?? (await client.query<{ opened_at: Date }>('SELECT opened_at FROM warehouse_clock')).rows[0]?.opened_at.toISOString();
       if (clock) check(start > clock, 'Giao dịch phải sau mốc tồn đầu đã xác nhận: ' + line.sku, 409);
       await ensureEditableHistory(client, id, start);
@@ -134,11 +154,11 @@ export async function planEntry(client: PoolClient, access: Access, input: Entry
       known: known.toString(), system, fingerprint, reason: line.reason });
   }
   const token = checksum({ input: { ...input, preview: null }, plan });
-  return { plan, token, old, previous };
+  return { plan, token, old, previous,receiptState };
 }
 
 export async function postEntry(client: PoolClient, actor: Account, access: Access, input: Entry, skipPeriodToken = false) {
-  const { plan, token, old, previous } = await planEntry(client, access, input);
+  const { plan, token, old, previous,receiptState } = await planEntry(client, access, input);
   if (input.kind === 'sale_period') {
     check(skipPeriodToken || input.preview === token, 'Kết quả đối chiếu đã thay đổi. Hãy xem trước lại rồi xác nhận.', 409);
     check(plan.some(line => line.quantity !== '0') || old, 'Tất cả số lượng đã được ghi. Không cần bổ sung.', 409);
@@ -150,16 +170,45 @@ export async function postEntry(client: PoolClient, actor: Account, access: Acce
       [input.code, input.start, input.end, input.note, version, old.id]);
   } else {
     id = (await client.query<{ id: string }>(`
-      INSERT INTO stock_documents(kind,code,starts_at,ends_at,note,actor_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id
-    `, [input.kind, input.code, input.start, input.end, input.note, actor.id])).rows[0].id;
+      INSERT INTO stock_documents(kind,code,starts_at,ends_at,note,actor_id,receipt_reconciliation) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id
+    `, [input.kind, input.code, input.start, input.end, input.note, actor.id,receiptState])).rows[0].id;
   }
   for (const line of plan) await client.query(`
     INSERT INTO stock_document_lines(document_id,version,product_id,quantity,unit_price,entered_total,system_quantity,snapshot_hash,reason)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
   `, [id, version, line.id, line.quantity, line.price, line.entered, line.system, line.fingerprint, line.reason]);
   await audit(client, actor, 'document', id!, old ? 'edit' : 'create', old ? { document: old, lines: previous } : null,
-    { input: { ...input, preview: null }, plan, version }, input.reason);
-  return { id, message: 'Đã lưu ' + input.code + '.' };
+    { input: { ...input, preview: null }, plan, version,receiptState }, input.reason);
+  return { id, message: 'Đã lưu ' + input.code + (receiptState==='pending'?'. Phiếu đang chờ đối soát trước khi cập nhật số tồn.':'.') };
+}
+
+export async function reconcileReceipt(client:PoolClient,actor:Account,raw:unknown){
+  check(actor.role==='owner','Chỉ chủ dự án được xác nhận đối soát phiếu nhập.',403);
+  const input=record(raw);
+  const id=identifier(input.id);
+  check(typeof input.reflected==='boolean','Hãy chọn kết quả đối soát.');
+  const doc=(await client.query<DocumentRow>("SELECT * FROM stock_documents WHERE id=$1 AND kind='receipt' FOR UPDATE",[id])).rows[0];
+  check(doc&&!doc.canceled&&doc.receipt_reconciliation==='pending'&&String(doc.version)===input.version,'Phiếu đã đổi hoặc đã đối soát.',409);
+  let effective:string|null=null;
+  if(!input.reflected){
+    const [latest]=await periods(client,actor);
+    check(latest?.cutoff||latest?.cutoffDate,'Cần xác định ngày của kỳ kiểm kê gần nhất trước khi cộng hàng nhập.',409);
+    const boundary=latest.cutoff?+new Date(latest.cutoff)+1:Date.parse(latest.cutoffDate+'T00:00:00+07:00')+86400000;
+    effective=new Date(Math.max(boundary,+doc.starts_at)).toISOString();
+    check(Date.parse(effective)<=Date.now(),'Mốc đối soát chưa đến.',409);
+    const lines=(await client.query<StoredLine&{sku:string}>(`
+      SELECT l.*,p.sku FROM stock_document_lines l JOIN products p ON p.id=l.product_id WHERE document_id=$1 AND l.version=$2`,[id,doc.version])).rows;
+    for(const line of lines){
+      await ensureEditableHistory(client,line.product_id,effective);
+      assertStock(line.sku,await opening(client,line.product_id),[...await movements(client,line.product_id),{
+        id,version:doc.version,kind:'receipt',start:effective,end:null,quantity:line.quantity,
+      }],false);
+    }
+  }
+  const state=input.reflected?'reflected':'additional';
+  await client.query('UPDATE stock_documents SET receipt_reconciliation=$2,stock_effective_at=$3 WHERE id=$1',[id,state,effective]);
+  await audit(client,actor,'document',id,'reconcile-receipt',doc,{state,effective},text(input.reason,'Lý do đối soát',300,true));
+  return {message:input.reflected?'Đã xác nhận phiếu nằm trong số tồn kiểm kê.':'Đã cộng phần nhập bổ sung vào tồn sổ sách.'};
 }
 
 export async function cancelReceipt(client: PoolClient, actor: Account, access: Access, raw: unknown) {
@@ -173,7 +222,8 @@ export async function cancelReceipt(client: PoolClient, actor: Account, access: 
     SELECT l.*,p.sku FROM stock_document_lines l JOIN products p ON p.id=l.product_id WHERE l.document_id=$1 AND l.version=$2
   `, [id, old.version])).rows;
   for (const line of lines) {
-    await ensureEditableHistory(client, line.product_id, old.starts_at.toISOString());
+    check(old.receipt_reconciliation!=='reflected','Phiếu đã nằm trong tồn kiểm kê, cần đối soát trước khi hủy.',409);
+    if(old.receipt_reconciliation!=='pending')await ensureEditableHistory(client, line.product_id, old.stock_effective_at?.toISOString()??old.starts_at.toISOString());
     assertStock(line.sku, await opening(client, line.product_id), await movements(client, line.product_id, id), false);
   }
   await client.query('UPDATE stock_documents SET canceled=true WHERE id=$1', [id]);

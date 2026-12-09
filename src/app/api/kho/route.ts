@@ -4,7 +4,7 @@ import { currentUser, type Account } from '../../../server/auth';
 import { check, entryInput, permissions, record, StockError, text, type Permission } from '../../../server/stock-input';
 import { need, readAccess, transaction, type Access } from '../../../server/stock-ledger';
 import { filters, documentDetail, inventory, inventoryDetail, listDocuments, openingHistory, requireView, settings, views, type View } from '../../../server/stock-read';
-import { approve, cancelReceipt, grant, planEntry, postEntry, propose, setOpening } from '../../../server/stock-write';
+import { approve, cancelReceipt, grant, planEntry, postEntry, propose, reconcileReceipt, setOpening } from '../../../server/stock-write';
 import { category, parseExcel, periodTemplate, processExcel, readPeriodExcel, template, xlsx } from '../../../server/stock-xlsx';
 import { closePeriod, countReport, periods } from '../../../server/stock-period';
 import { countColumns, countIndicators } from '../../../lib/count-report';
@@ -184,6 +184,7 @@ async function edit(client: PoolClient, actor: Account, access: Access, body: Re
     }
     case 'save': return postEntry(client, actor, access, entryInput(body));
     case 'cancel': return cancelReceipt(client, actor, access, body);
+    case 'receipt-reconcile': return reconcileReceipt(client,actor,body);
     case 'propose': return propose(client, actor, access, body);
     case 'approve': return approve(client, actor, access, body);
     case 'grant': return grant(client, actor, body);

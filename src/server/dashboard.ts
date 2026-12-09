@@ -1,9 +1,11 @@
 import 'server-only';
 import { database } from './db';
+import { confirmedRevenue } from './revenue-report';
+import { transaction } from './stock-ledger';
 
 export async function dashboardMetrics() {
   const db=database();
-  const [series, products, totals] = await Promise.all([
+  const [series, products, month, confirmed] = await Promise.all([
     db.query<{day:string; revenue:string|null; expense:string|null}>(`
       SELECT entry_date::text AS day,
         sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE kind='revenue')::text AS revenue,
@@ -23,27 +25,17 @@ export async function dashboardMetrics() {
       SELECT p.sku,p.name,sum(s.quantity)::text AS sold FROM products p JOIN sales s ON p.id=s.product_id
       WHERE s.quantity>0 GROUP BY p.id ORDER BY sum(s.quantity) DESC,p.sku LIMIT 5
     `),
-    db.query<{revenue:string|null; expense:string|null; receipt:string|null; received:string|null; sold:string|null; net:string|null}>(`
-      WITH money AS (
-        SELECT sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE kind='revenue') AS revenue,
-          sum(amount) FILTER(WHERE kind<>'revenue') AS expense,
-          count(DISTINCT kind) FILTER(WHERE kind<>'revenue')=2 AS complete_expenses FROM finance_entries WHERE voided_at IS NULL
-      ), stock AS (
-        SELECT sum(l.quantity) FILTER(WHERE d.kind='receipt') AS received,
-          sum(l.quantity) FILTER(WHERE d.kind IN ('sale_day','sale_period')) AS sold,
-          CASE WHEN bool_and(l.unit_price IS NOT NULL) FILTER(WHERE d.kind='receipt')
-            THEN sum(l.quantity::numeric*l.unit_price) FILTER(WHERE d.kind='receipt') END AS receipt
-        FROM stock_documents d JOIN stock_document_lines l ON l.document_id=d.id AND l.version=d.version
-        WHERE NOT d.canceled
-      ), untimed AS (
-        SELECT sum((item->>'sold')::bigint) AS sold FROM stock_audit a
-        CROSS JOIN LATERAL jsonb_array_elements(a.after_data->'items') item
-        WHERE a.entity='period' AND a.operation='close-unknown'
-      ) SELECT revenue::text,expense::text,received::text,
-          CASE WHEN stock.sold IS NOT NULL OR untimed.sold IS NOT NULL THEN (coalesce(stock.sold,0)+coalesce(untimed.sold,0))::text END AS sold,receipt::text,
-          CASE WHEN complete_expenses THEN (revenue-receipt-expense)::text END AS net
-        FROM money CROSS JOIN stock CROSS JOIN untimed
+    db.query<{from:string;to:string;total:string|null;recorded:number}>(`
+      WITH local_day AS (SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS today),
+      span AS (SELECT date_trunc('month',today)::date AS first,today FROM local_day)
+      SELECT first::text AS "from",today::text AS "to",sum(coalesce(f.amount::numeric,f.cash::numeric+f.transfer))::text AS total,
+        count(f.id)::int AS recorded
+      FROM span LEFT JOIN finance_entries f ON f.kind='revenue' AND f.voided_at IS NULL AND f.entry_date BETWEEN first AND today
+      GROUP BY first,today
     `),
+    transaction(confirmedRevenue),
   ]);
-  return {series:series.rows.reverse(), products:products.rows, totals:totals.rows[0]};
+  const currentMonth=month.rows[0];
+  return {series:series.rows.reverse(),products:products.rows,month:{...currentMonth,conflict:confirmed.some(row=>
+    row.daily!==null&&row.daily!==row.amount&&row.from<=currentMonth.to&&row.to>=currentMonth.from)}};
 }

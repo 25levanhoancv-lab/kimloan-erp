@@ -160,3 +160,7 @@
 - Thêm biểu mẫu cục bộ để lưu mã tài khoản zrok bằng Windows DPAPI. Đã kiểm thử với mã giả và tệp riêng trước khi kích hoạt tài khoản thật.
 
 - Tổng quan và Tồn kho dùng chung số tổng nhập, bán, tồn và giá trị tồn theo giá nhập lịch sử đã xác nhận hoặc giá bán lẻ hiện hành. Lợi nhuận gộp tiềm năng chỉ tính các mã có đủ hai đơn giá và số lượng tồn. Bảng tồn kho và Excel có đơn giá, giá trị và dòng tổng theo bộ lọc.
+
+- Tổng quan đưa doanh thu tháng, doanh thu thực tế và lợi nhuận lên nhóm chính. Doanh thu tháng dùng ngày địa phương Việt Nam và dữ liệu thực thu theo ngày. Nhóm phụ có sáu chỉ số cùng biểu đồ tỷ suất chung mẫu số doanh thu lý thuyết.
+- Phiếu nhập trước kỳ đã chốt được lưu độc lập và chờ đối soát tồn. Xác nhận đã phản ánh hoặc chưa phản ánh được lưu vào nhật ký; ngày nhập và kết quả kiểm kê cũ được giữ nguyên.
+- Màn hình chốt kỳ cho phép ghi doanh thu thực tế đã xác nhận trong cùng giao dịch. Các phiếu chờ đối soát được cảnh báo trước khi chốt mã liên quan.

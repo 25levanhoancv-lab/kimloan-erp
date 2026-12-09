@@ -15,7 +15,7 @@ const sections: Record<string, string> = {
   'doanh-thu': 'Doanh thu hằng ngày',
 };
 
-export default async function Section({ params }: { params: Promise<{ 'phan-he': string }> }) {
+export default async function Section({ params,searchParams }: { params: Promise<{ 'phan-he': string }>;searchParams:Promise<{ky?:string}> }) {
   const account = await requireUser();
   const section = (await params)['phan-he'];
   if (section === 'cai-dat') return <>
@@ -35,7 +35,7 @@ export default async function Section({ params }: { params: Promise<{ 'phan-he':
     const access=await transaction(client=>readAccess(client,account));
     if (!access(revenue?'revenueRead':'expenseRead')) forbidden();
     return <><div className="page-title"><h1>{sections[section]}</h1></div>
-      {revenue?<RevenueOverview canWrite={access('revenueWrite')} canExport={access('excelOut')}/>:
+      {revenue?<RevenueOverview canWrite={access('revenueWrite')} canExport={access('excelOut')} currentMonth={(await searchParams).ky==='thang-nay'}/>:
         <FinancePanel canWrite={access('expenseWrite')} canExport={access('excelOut')} owner={account.role==='owner'}/>}
     </>;
   }

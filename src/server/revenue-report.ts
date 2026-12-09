@@ -41,7 +41,7 @@ export async function revenueDashboard(client:PoolClient,query:URLSearchParams) 
   }>(`
     WITH days AS (SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS today)
     SELECT sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE entry_date=today)::text AS today,
-      sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE date_trunc('month',entry_date)=date_trunc('month',today))::text AS month,
+      sum(coalesce(amount::numeric,cash::numeric+transfer)) FILTER(WHERE entry_date BETWEEN date_trunc('month',today)::date AND today)::text AS month,
       sum(coalesce(amount::numeric,cash::numeric+transfer))::text AS total
     FROM finance_entries CROSS JOIN days WHERE kind='revenue' AND voided_at IS NULL`)).rows[0];
   const series=(await client.query<{date:string;total:string}>(`

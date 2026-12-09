@@ -222,3 +222,24 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .inventory-metrics strong.stock-metric-negative { color:#9c273d; }
 @media(max-width:760px) { .inventory-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:400px) { .inventory-metrics { grid-template-columns:minmax(0,1fr); } }
+
+.business-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.business-kpi { display:grid; align-content:start; justify-items:start; gap:.48rem; min-width:0; padding:1.2rem; border-radius:16px; }
+.business-kpi h2 { text-transform:uppercase; font-size:.82rem; line-height:1.35; color:inherit; margin:0; }
+.business-kpi strong { font-size:clamp(1.2rem,2vw,1.85rem); line-height:1.16; font-variant-numeric:tabular-nums; }
+.business-kpi small { line-height:1.35; }
+.business-kpi-icon { display:grid; place-items:center; width:2.4rem; height:2.4rem; border-radius:10px; background:#ffffff91; }
+.business-month { grid-row:span 2; background:#125237; color:#fff; text-decoration:none; align-content:center; }
+.business-month:hover { color:#fff; background:#174b37; }
+.business-month .business-kpi-icon { background:#ffffff24; }
+.business-month strong { font-size:clamp(1.6rem,3.15vw,3rem); }
+.business-month-link { display:flex; gap:.4rem; align-items:center; font-weight:700; margin-top:.45rem; }
+.business-actual { background:#edf6ff; color:#18487c; }
+.business-gross { background:#eaf6ed; color:#175734; }
+.business-gap { background:#fff1f1; color:#9c273d; }
+.business-net { background:#d6f1df; color:#104b2c; }
+.business-secondary { background:#fcfdfd; }
+.business-secondary strong { font-size:1.18rem; }
+.business-stock-title { text-transform:uppercase; }
+@media(max-width:920px) { .business-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .business-month { grid-column:1/-1; grid-row:auto; } }
+@media(max-width:510px) { .business-metrics { grid-template-columns:minmax(0,1fr); } .business-kpi { padding:1rem; } }

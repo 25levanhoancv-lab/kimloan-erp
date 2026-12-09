@@ -2,7 +2,7 @@ import {stockTotal} from '../../lib/stock-total';
 import {money} from '../format';
 import type {Inventory} from './hang-ton/stock-browser';
 
-export function InventoryMetrics({inventory}:{inventory:Pick<Inventory,'summary'|'total'|'valuationVisible'|'retailVisible'>}) {
+export function InventoryMetrics({inventory,compact=false}:{inventory:Pick<Inventory,'summary'|'total'|'valuationVisible'|'retailVisible'|'pendingReceipts'>;compact?:boolean}) {
   const {summary}=inventory;
   const total=stockTotal(summary,inventory.total);
   const quantity=(value:string|null)=>value===null?'Chưa xác định':BigInt(value).toLocaleString('vi-VN');
@@ -21,9 +21,14 @@ export function InventoryMetrics({inventory}:{inventory:Pick<Inventory,'summary'
         tone:summary.potentialGross===null?undefined:BigInt(summary.potentialGross)<0n?'stock-metric-negative':'stock-metric-positive'},
     ]:[]),
   ];
-  return <div className="inventory-metrics" aria-label="Chỉ số hàng hóa">
+  const incomplete=[...new Set([...summary.unknownSkus,
+    ...(inventory.valuationVisible?summary.unknownPurchaseSkus:[]),...(inventory.retailVisible?summary.unknownRetailSkus:[])])];
+  return <><div className="inventory-metrics" aria-label="Chỉ số hàng hóa">
     {metrics.map(({label,value,note,tone})=><article className="panel dashboard-card" key={label}>
-      <h2>{label}</h2><strong className={tone}>{value}</strong>{note&&<small className="muted">{note}</small>}
+      <h2>{label}</h2><strong className={tone}>{value}</strong>{note&&!compact&&<small className="muted">{note}</small>}
     </article>)}
-  </div>;
+  </div>
+  {compact&&incomplete.length>0&&<p className="muted">Các tổng tồn chỉ gồm phần đã xác định. {incomplete.length} mã thiếu dữ liệu{incomplete.length<=5?' · '+incomplete.join(', '):''}.</p>}
+  {inventory.pendingReceipts.length>0&&<p className="notice">Phiếu đã ghi vào lịch sử nhập, đang chờ đối soát tồn kho · {inventory.pendingReceipts.map(p=>p.code+' ('+quantity(p.quantity)+')').join(', ')}.</p>}
+  </>;
 }

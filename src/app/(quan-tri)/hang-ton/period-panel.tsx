@@ -8,7 +8,7 @@ type CountLine={sku:string;quantity:string};
 type Item={sku:string;name:string;unit:string;initial:string;received:string;available:string;actual:string;
   sold:string;manual:string;adjustment:string;buy:string|null;retail:string|null;cost:string|null;revenue:string|null;gross:string|null;
   receipts:{code:string;at:string;quantity:string;price:string|null}[]};
-type Preview={items:Item[];issues:string[];token:string};
+type Preview={items:Item[];issues:string[];token:string;actualRevenue:string|null};
 type History={ref:string;code:string;cutoff:string|null;cutoffDate:string|null;recorded_at:string;snapshot:{title?:string}};
 type Report={ref:string;title:string;items:CountReportLine[];summary:Record<string,string|null>;unknownValues:number};
 const columns=['STT','Mã hàng','Tên mặt hàng','Đơn vị tính','Tồn đầu kỳ','Nhập trong kỳ','Tổng có thể bán',
@@ -32,6 +32,7 @@ const periodDate=(h:History)=>h.cutoff?at(h.cutoff)
 
 export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canExport:boolean}) {
   const [cutoff,setCutoff]=useState('');
+  const [actualRevenue,setActualRevenue]=useState('');
   const [lines,setLines]=useState<CountLine[]>([empty]);
   const [preview,setPreview]=useState<Preview|null>(null);
   const [history,setHistory]=useState<History[]>([]);
@@ -65,10 +66,10 @@ export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canE
   }
   function inspect(confirm:boolean) {
     void action(async()=>{
-      const fields={cutoff,lines:lines.filter(r=>r.sku||r.quantity)};
+      const fields={cutoff,actualRevenue,lines:lines.filter(r=>r.sku||r.quantity)};
       if(confirm&&preview) {
         const result=await stockApi<{message:string}>({},{...fields,op:'period-close',token:preview.token});
-        onSaved(result.message);setPreview(null);setSelected('');setCreating(false);setVersion(x=>x+1);setLines([empty]);setCutoff('');
+        onSaved(result.message);setPreview(null);setSelected('');setCreating(false);setVersion(x=>x+1);setLines([empty]);setCutoff('');setActualRevenue('');
       } else {
         setPreview(await stockApi<Preview>({},{...fields,op:'period-preview'}));
       }
@@ -109,6 +110,8 @@ export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canE
     <h3>Tạo kỳ kiểm kê</h3>
     <p>Nhập số tồn thực tế. Giữ ô trống nếu chưa kiểm đếm. Kỳ chỉ chốt các mã được nhập đủ số lượng.</p>
     <label>Ngày giờ kiểm kê<input type="datetime-local" value={cutoff} onChange={e=>{setCutoff(e.target.value);setPreview(null);}}/></label>
+    <label>Doanh thu thực tế của kỳ (VNĐ, nếu đã xác nhận)<input inputMode="numeric" value={actualRevenue}
+      onChange={e=>{setActualRevenue(e.target.value);setPreview(null);}}/></label>
     <div className="actions">
       <button className="button secondary" onClick={()=>void action(()=>download({op:'period-template'}))}>Tải mẫu Excel kiểm kê kỳ</button>
       <label>Đọc tồn thực tế từ Excel<input type="file" accept=".xlsx" disabled={busy} onChange={e=>{
@@ -126,6 +129,7 @@ export function PeriodPanel({onSaved,canExport}:{onSaved:(msg:string)=>void;canE
       onClick={()=>{setLines(v=>[...v,empty]);setPreview(null);}}>Thêm mã</button>
       <button className="button primary" disabled={busy} onClick={()=>inspect(false)}>Xem trước kỳ kiểm kê</button></div>
     {preview&&<section><h3>Xem trước kỳ</h3>
+      {preview.actualRevenue&&<p>Doanh thu thực tế của kỳ · {money(preview.actualRevenue)}</p>}
       {preview.issues.length>0&&<ul className="notice error">{preview.issues.map(x=><li key={x}>{x}</li>)}</ul>}
       <Results items={preview.items}/>
       <button className="button primary" disabled={busy||preview.issues.length>0} onClick={()=>inspect(true)}>Xác nhận chốt kỳ</button>
