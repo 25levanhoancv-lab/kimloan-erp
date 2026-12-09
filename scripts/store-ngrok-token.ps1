@@ -1,5 +1,6 @@
-function Save-NgrokToken([string]$token,[string]$Destination) {
-if($token -cnotmatch '^[a-zA-Z0-9_-]{20,256}$'){return 10}
+function Save-NgrokToken([string]$token,[string]$Destination,[string]$Provider='ngrok') {
+$format=if($Provider -eq 'zrok'){'^[a-zA-Z0-9_-]{8,256}$'}else{'^[a-zA-Z0-9_-]{20,256}$'}
+if($token -cnotmatch $format){return 10}
 $target=[IO.Path]::GetFullPath($Destination)
 $pending=$target+'.'+[guid]::NewGuid().ToString('N')+'.pending'
 try {$encrypted=ConvertTo-SecureString $token -AsPlainText -Force | ConvertFrom-SecureString}

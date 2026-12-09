@@ -156,3 +156,5 @@
 - Chuẩn bị lối vận hành ngrok miễn phí cùng ERP cục bộ, nhập cấu hình qua cửa sổ Windows, giới hạn lượt thử đăng nhập và chặn API tích hợp ở gateway. Không thay đổi modem, tường lửa hoặc giao dịch kinh doanh.
 
 - Sửa biểu mẫu cục bộ cấu hình ngrok. Kiểm tra nguồn và mã phiên biểu mẫu, chuyển mã qua kênh riêng cho PowerShell, xác minh bản mã hóa DPAPI trước khi lưu và hiển thị nguyên nhân khi lưu thất bại.
+
+- Thêm biểu mẫu cục bộ để lưu mã tài khoản zrok bằng Windows DPAPI. Đã kiểm thử với mã giả và tệp riêng trước khi kích hoạt tài khoản thật.

@@ -12,12 +12,15 @@ const explanations={
   13:'Windows không thể lưu tệp cấu hình đích.',
   14:'Windows không thể mã hóa mã bằng DPAPI.',
 };
-function setupServer({host,saveToken}){
-  if(!freeHost.test(host))throw new Error('Tên miền ngrok đã lưu không hợp lệ.');
+function setupServer({host,saveToken,provider}){
+  const isZrok=provider==='zrok';
+  if(isZrok?!/^[a-z0-9.-]+$/.test(host):!freeHost.test(host))throw new Error('Tên đã lưu không hợp lệ.');
+  const tokenLabel=isZrok?'Account token':'Authtoken';
+  const tokenFormat=isZrok?/^[a-zA-Z0-9_-]{8,256}$/:/^[a-zA-Z0-9_-]{20,256}$/;
   const nonce=randomBytes(24).toString('hex');
   let busy=false,saved=false;
-  const render=(heading,content)=>`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cài đặt ngrok – KIM LOAN ERP</title><style>body{font:18px system-ui;max-width:32rem;margin:4rem auto;padding:1rem;color:#12352a}label,input{display:block}input{box-sizing:border-box;width:100%;padding:.7rem;margin:.5rem 0 1rem}button{padding:.7rem 1rem;background:#145938;color:#fff;border:0;border-radius:7px}</style><h1>${heading}</h1>${content}</html>`;
-  const form=message=>render('Cài đặt ngrok',`<p>Tên miền đã chọn: ${host}</p>${message?'<p role="alert">'+message+'</p>':''}<form action="/" method="post"><input type="hidden" name="nonce" value="${nonce}"><label>Authtoken <input type="password" name="token" required autocomplete="off" maxlength="256"></label><button type="submit">Lưu cấu hình</button></form>`);
+  const render=(heading,content)=>`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cài đặt ${provider} – KIM LOAN ERP</title><style>body{font:18px system-ui;max-width:32rem;margin:4rem auto;padding:1rem;color:#12352a}label,input{display:block}input{box-sizing:border-box;width:100%;padding:.7rem;margin:.5rem 0 1rem}button{padding:.7rem 1rem;background:#145938;color:#fff;border:0;border-radius:7px}</style><h1>${heading}</h1>${content}</html>`;
+  const form=message=>render('Cài đặt '+provider,`<p>Tên đề nghị: ${host}</p>${message?'<p role="alert">'+message+'</p>':''}<form action="/" method="post"><input type="hidden" name="nonce" value="${nonce}"><label>${tokenLabel} <input type="password" name="token" required autocomplete="off" maxlength="256"></label><button type="submit">Lưu cấu hình</button></form>`);
   const success=render('Đã lưu cấu hình','<p>Windows đã mã hóa và xác minh mã. Quay lại Codex để tiếp tục khởi động ERP.</p>');
   const server=createServer(async(req,res)=>{
     const reply=(status,body)=>{res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"});res.end(body);};
@@ -36,7 +39,7 @@ function setupServer({host,saveToken}){
       const fields=new URLSearchParams(raw);
       if(fields.get('nonce')!==nonce)return reply(403,form('Biểu mẫu đã hết phiên. Hãy nhập lại trên trang này.'));
       const token=fields.get('token')?.trim()??'';
-      if(!/^[a-zA-Z0-9_-]{20,256}$/.test(token))return reply(400,form(explanations[10]));
+      if(!tokenFormat.test(token))return reply(400,form("Hãy dán riêng mã "+tokenLabel+", không dán cả dòng lệnh."));
       if(saved||busy)return reply(409,saved?success:form('Đang lưu. Hãy thử lại sau.'));
       busy=true;
       try{
@@ -57,10 +60,10 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     throw new Error('Hãy khởi động biểu mẫu bằng công cụ lưu mã Windows.');
   }
   const port=Number(process.argv[2]??3112);
-  const host=process.argv[3];
+  const host=process.argv[3],provider=process.argv[4]??'ngrok';
   const channel=createInterface({input:process.stdin});
   const responses=channel[Symbol.asyncIterator]();
-  const server=setupServer({host,saveToken:async token=>{
+  const server=setupServer({host,provider,saveToken:async token=>{
     // Standard output is a private pipe read by the Windows credential writer.
     process.stdout.write('SAVE '+token+'\n');
     return Number((await responses.next()).value??-1);
