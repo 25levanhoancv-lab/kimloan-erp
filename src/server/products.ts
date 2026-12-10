@@ -20,6 +20,7 @@ const latestPrice = `
     WHERE product_id = p.id ORDER BY effective_at DESC, id DESC LIMIT 1
   ) price ON true`;
 const columns = 'p.*, price.purchase_price, price.retail_price';
+export const productPageSize = 20;
 
 export function parseId(value: string) {
   return /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
@@ -29,8 +30,8 @@ export async function listProducts(search: string, page: number) {
   const where = "WHERE $1 = '' OR strpos(lower(p.sku), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0";
   const [items, total] = await Promise.all([
     database().query<Product>(
-      `SELECT ${columns} FROM products p ${latestPrice} ${where} ORDER BY ${skuOrder} LIMIT 20 OFFSET $2`,
-      [search, (page - 1) * 20],
+      `SELECT ${columns} FROM products p ${latestPrice} ${where} ORDER BY ${skuOrder} LIMIT ${productPageSize} OFFSET $2`,
+      [search, (page - 1) * productPageSize],
     ),
     database().query<{ count: string }>(`SELECT count(*) FROM products p ${where}`, [search]),
   ]);

@@ -179,3 +179,7 @@
 - Khôi phục dữ liệu lên Neon Production, đối soát và cấp quyền vận hành sau phê duyệt.
 - Kiểm tra quyền ghi bằng giao dịch hoàn tác, duy trì phiên và số liệu sau khi khởi động lại Render.
 - Thêm sao lưu PostgreSQL Cloud với vai trò chỉ đọc và xác minh bản sao bằng phục hồi riêng.
+
+## Danh sách sản phẩm
+
+- Hiển thị cột STT nối tiếp giữa các trang và tính lại theo kết quả tìm kiếm.
