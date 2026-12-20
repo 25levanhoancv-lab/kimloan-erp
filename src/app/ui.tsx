@@ -142,14 +142,18 @@ function reconcile(history:Bill[], day:string, products:ProductRow[]) {
 const posOrigin='https://th-i-trang-kim-loan.onrender.com';
 export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
   const frame=useRef<HTMLIFrameElement>(null);
+  const popup=useRef<Window|null>(null);
+  const [separate,setSeparate]=useState(false);
   const [day,setDay]=useState(today);
   const [request,setRequest]=useState('');
   const [notice,setNotice]=useState('');
   const [report,setReport]=useState<(ReturnType<typeof daily> & ReturnType<typeof reconcile>)|null>(null);
   useEffect(()=>{
     if(!request) return;
+    const source=separate ? popup.current : frame.current?.contentWindow;
+    if(!source || source.closed){setRequest('');setNotice('Hãy mở lại quầy riêng hoặc chọn quầy trong trang.');return;}
     function receive(e:MessageEvent) {
-      if(e.origin!==posOrigin || e.source!==frame.current?.contentWindow || e.data?.type!=='kl-pos-result' ||
+      if(e.origin!==posOrigin || e.source!==source || e.data?.type!=='kl-pos-result' ||
          e.data.requestId!==request || e.data.day!==day) return;
       setRequest('');
       try {
@@ -160,19 +164,23 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     }
     window.addEventListener('message',receive);
     const timer=setTimeout(()=>{setRequest('');setNotice('POS chưa phản hồi. Hãy đăng nhập trong khung quầy rồi thử lại.');},18000);
-    frame.current?.contentWindow?.postMessage({type:'kl-pos-read',day,requestId:request},posOrigin);
+    source.postMessage({type:'kl-pos-read',day,requestId:request},posOrigin);
     return ()=>{clearTimeout(timer);window.removeEventListener('message',receive);};
-  },[request,day,products]);
+  },[request,day,products,separate]);
   return <>
-    <div className="page-title"><h1>Bán hàng POS</h1><a className="button secondary" href={posOrigin} target="_blank" rel="noopener noreferrer">Mở quầy riêng</a></div>
-    <p className="muted">Đăng nhập POS trong khung dưới. Khi dùng máy chung, hãy đăng xuất POS trước khi rời ERP.</p>
+    <div className="page-title"><h1>Bán hàng POS</h1><button className="button secondary" onClick={()=>{
+      if(!popup.current || popup.current.closed) popup.current=window.open(posOrigin,'_blank');
+      if(popup.current){popup.current.focus();setSeparate(true);setNotice('');setReport(null);setRequest('');}
+      else setNotice('Trình duyệt đã chặn cửa sổ POS. Hãy cho phép mở cửa sổ cho ERP.');
+    }}>Mở quầy riêng</button></div>
+    <p className="muted">Đăng nhập trong khung dưới. Nếu đăng nhập không thành công, chọn Mở quầy riêng và giữ cửa sổ đó khi lấy số liệu. Khi dùng máy chung, hãy đăng xuất POS trước khi rời ERP.</p>
     <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} src={posOrigin} style={{width:'100%',height:'80vh',border:0,borderRadius:14}}/>
     <section className="panel">
     <h2>Đối chiếu hóa đơn POS</h2>
     <p>Số đã bán theo kiểm kê = tổng số đã nhập − số còn thực tế. <Link href="/hang-ton">Mở Hàng tồn &amp; đã bán</Link></p>
     <p>ERP không tự trừ kho hoặc ghi doanh thu từ POS. Đơn đổi chỉ tính tiền chênh lệch. Đơn hủy và hoàn không tính vào số bán.</p>
     <form className="actions" onSubmit={e=>{e.preventDefault();setReport(null);setNotice('Đang lấy số liệu…');setRequest(crypto.randomUUID());}}>
-      <label>Ngày bán <input required type="date" value={day} onChange={e=>{setDay(e.target.value);setReport(null);setNotice('');setRequest('');}}/></label>
+      <label>Nguồn <select value={separate?"popup":"frame"} onChange={e=>{setSeparate(e.target.value==="popup");setReport(null);setRequest("");setNotice("");}}><option value="frame">Quầy trong trang</option><option value="popup">Quầy riêng</option></select></label><label>Ngày bán <input required type="date" value={day} onChange={e=>{setDay(e.target.value);setReport(null);setNotice('');setRequest('');}}/></label>
       <button disabled={!!request} className="button primary">Lấy số liệu POS</button>
     </form>
     <p role="status">{notice}</p>
