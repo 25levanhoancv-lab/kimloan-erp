@@ -139,7 +139,7 @@ function reconcile(history:Bill[], day:string, products:ProductRow[]) {
 }
 
 
-const posOrigin='https://th-i-trang-kim-loan.onrender.com';
+const posOrigin='https://kimloan-erp.onrender.com';
 export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
   const frame=useRef<HTMLIFrameElement>(null);
   const popup=useRef<Window|null>(null);
@@ -163,18 +163,18 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
       } catch {setNotice('Không đọc được hóa đơn. Kiểm tra phiên POS và dữ liệu ngày đã chọn.');}
     }
     window.addEventListener('message',receive);
-    const timer=setTimeout(()=>{setRequest('');setNotice('POS chưa phản hồi. Hãy đăng nhập trong khung quầy rồi thử lại.');},18000);
+    const timer=setTimeout(()=>{setRequest('');setNotice('Quầy chưa phản hồi. Đợi quầy tải xong rồi lấy lại số liệu.');},18000);
     source.postMessage({type:'kl-pos-read',day,requestId:request},posOrigin);
     return ()=>{clearTimeout(timer);window.removeEventListener('message',receive);};
   },[request,day,products,separate]);
   return <>
     <div className="page-title"><h1>Bán hàng POS</h1><button className="button secondary" onClick={()=>{
-      if(!popup.current || popup.current.closed) popup.current=window.open(posOrigin,'_blank');
+      if(!popup.current || popup.current.closed) popup.current=window.open('/api/quay','_blank');
       if(popup.current){popup.current.focus();setSeparate(true);setNotice('');setReport(null);setRequest('');}
       else setNotice('Trình duyệt đã chặn cửa sổ POS. Hãy cho phép mở cửa sổ cho ERP.');
-    }}>Mở quầy riêng</button></div>
-    <p className="muted">Đăng nhập trong khung dưới. Nếu đăng nhập không thành công, chọn Mở quầy riêng và giữ cửa sổ đó khi lấy số liệu. Khi dùng máy chung, hãy đăng xuất POS trước khi rời ERP.</p>
-    <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} src={posOrigin} style={{width:'100%',height:'80vh',border:0,borderRadius:14}}/>
+    }}>Mở rộng quầy</button></div>
+    <p className="muted">Quầy dùng phiên đăng nhập ERP của chủ dự án. Hãy hoàn tất hoặc tạm giữ đơn trước khi rời trang. Khi dùng máy chung, đóng cửa sổ quầy riêng và đăng xuất ERP.</p>
+    <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} src="/api/quay" style={{width:'100%',height:'80vh',border:0,borderRadius:14}}/>
     <section className="panel">
     <h2>Đối chiếu hóa đơn POS</h2>
     <p>Số đã bán theo kiểm kê = tổng số đã nhập − số còn thực tế. <Link href="/hang-ton">Mở Hàng tồn &amp; đã bán</Link></p>
