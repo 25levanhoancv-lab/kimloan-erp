@@ -209,3 +209,5 @@
 - Hiển thị danh mục dạng thẻ bên cạnh phiếu Đổi hàng POS, có tìm theo mã hoặc tên và đánh dấu sản phẩm đang chọn.
 
 - Cho xem trước hóa đơn đổi hàng trước khi in. Lưu phiếu đổi bất đồng bộ, báo tiến độ và mở bill ngay sau khi máy chủ xác nhận.
+
+- POS cho xác nhận hoàn tất từ hóa đơn đổi hàng xem trước và hiển thị thông báo đã lưu kèm mã phiếu sau khi máy chủ xác nhận.

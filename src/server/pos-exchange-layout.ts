@@ -30,6 +30,9 @@ const exchangeLayout = String.raw`<style>
 #exchangeDialog .kl-ex-actions { position:sticky; bottom:0; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; padding:10px clamp(12px,3vw,28px); background:white; border-top:1px solid #d9e5dd; z-index:1 }
 #exchangeDialog .kl-ex-actions [role="status"] { margin:0; flex:1 0 100%; font-size:.85rem }
 #exchangeDialog .kl-ex-actions [role="status"]:empty { display:none }
+#modal .kl-ex-receipt-state { margin:0 0 12px; padding:10px; border-radius:8px; background:#fff3e9; color:#83420b; font-weight:650; overflow-wrap:anywhere }
+#modal .kl-ex-receipt-state[data-saved="true"] { background:#e5f1e8; color:#145638 }
+@media print { #modal .kl-ex-receipt-state, #modal .kl-ex-receipt-confirm { display:none !important } }
 @media(max-width:540px) {
   #exchangeDialog .kl-ex-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto }
   #exchangeDialog .kl-ex-step { padding:10px }
@@ -47,6 +50,41 @@ const exchangeLayout = String.raw`<style>
 (() => {
   if (typeof drawExchange !== 'function') return;
   const asyncExchange = typeof finishExchange === 'function' && finishExchange.length === 1;
+  const originalShow = show;
+  show = function() {
+    document.querySelector('#modal .kl-ex-receipt-state')?.remove();
+    document.querySelector('#modal .kl-ex-receipt-confirm')?.remove();
+    originalShow.apply(this, arguments);
+  };
+  window.klShowExchangeReceipt = function(bill, draft) {
+    show(bill, draft);
+    const receipt = document.getElementById('receipt');
+    const modal = receipt.closest('dialog');
+    const state = container('div', 'kl-ex-receipt-state');
+    state.setAttribute('role', 'status');
+    state.dataset.saved = String(!draft);
+    state.textContent = draft ? 'Bản xem trước · Phiếu chưa lưu' :
+      'Đổi hàng hoàn tất · Đã lưu phiếu ' + bill.short;
+    receipt.before(state);
+    if (!draft) return;
+    const confirm = document.getElementById('exConfirm');
+    const hint = document.getElementById('exHint').textContent;
+    const print = document.getElementById('printBtn');
+    if (confirm.disabled) {
+      if (hint) state.append(document.createElement('br'), hint);
+      print.textContent = 'Hoàn tất phiếu để in';
+      return;
+    }
+    const complete = container('button', 'primary kl-ex-receipt-confirm');
+    complete.type = 'button';
+    complete.textContent = 'Xác nhận hoàn tất';
+    complete.addEventListener('click', () => {
+      modal.close();
+      confirm.click();
+    });
+    print.before(complete);
+    print.textContent = 'In sau khi lưu';
+  };
   let savingExchange = false;
   window.klSaveExchange = async function(index, oldBill, bill) {
     if (savingExchange) return;
@@ -82,7 +120,7 @@ const exchangeLayout = String.raw`<style>
     h = history;
     setSyncStatus('Đã lưu');
     dialog.close();
-    show(bill);
+    window.klShowExchangeReceipt(bill, false);
     setTimeout(() => { historyRender(); customersRender(); renderOps(); }, 0);
   };
   const original = drawExchange;
@@ -274,7 +312,7 @@ export function addPosExchangeLayout(html:string) {
     html = html.replace('function finishExchange(){', 'function finishExchange(draft){')
       .replace(validation, "if($('kl-ex-discount')&&!$('kl-ex-discount').checkValidity())return;if(!ex.returns.some(Boolean)||!ex.items.length||(!draft&&!ex.reason?.trim()))return alert('Chọn hàng trả, hàng mới và lý do');")
       .replace(confirm, "if(!draft&&!confirm(v.diff<0?")
-      .replace(save, "if(draft){show(n,true);return}void window.klSaveExchange(i,b,n)");
+      .replace(save, "if(draft){window.klShowExchangeReceipt(n,true);return}void window.klSaveExchange(i,b,n)");
   }
   return /<\/body\s*>/i.test(html)
     ? html.replace(/<\/body\s*>/i, () => exchangeLayout + '</body>')
