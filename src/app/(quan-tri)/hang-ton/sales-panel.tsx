@@ -5,7 +5,7 @@ import type { SalesRow } from '../../../server/sales-report';
 import { download, fmt, money, stockApi } from './stock-browser';
 
 type Data={items:SalesRow[];total:number;periods:{id:string;title:string}[];summary:Pick<SalesRow,'sold'|'cost'|'revenue'|'gross'>};
-const initial={q:'',period:'',from:'',to:''};
+const initial={q:'',period:'',from:'',to:'',source:'inventory'};
 export function SalesPanel({revision,canExport,onManual}:{revision:number;canExport:boolean;onManual:(id:string)=>void}) {
   const [input,setInput]=useState(initial);
   const [filter,setFilter]=useState(initial);
@@ -24,6 +24,9 @@ export function SalesPanel({revision,canExport,onManual}:{revision:number;canExp
       <label>Tìm chứng từ hoặc mã hàng <input value={input.q} onChange={e=>setInput({...input,q:e.target.value})}/></label>
       <label>Kỳ kiểm kê <select value={input.period} onChange={e=>setInput({...input,period:e.target.value})}>
         <option value="">Tất cả</option>{data?.periods.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select></label>
+      <label>Nguồn <select value={input.source} onChange={e=>setInput({...input,source:e.target.value})}>
+        <option value="inventory">Theo kiểm kê</option><option value="">Gồm chứng từ nhập thủ công</option>
+      </select></label>
       <label>Từ ngày <input type="date" value={input.from} onChange={e=>setInput({...input,from:e.target.value})}/></label>
       <label>Đến ngày <input type="date" value={input.to} onChange={e=>setInput({...input,to:e.target.value})}/></label>
       <button className="button secondary">Lọc hàng đã bán</button>

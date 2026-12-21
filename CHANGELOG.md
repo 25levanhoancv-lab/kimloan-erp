@@ -183,3 +183,9 @@
 ## Danh sách sản phẩm
 
 - Hiển thị cột STT nối tiếp giữa các trang và tính lại theo kết quả tìm kiếm.
+
+## Kết nối doanh thu và hàng bán POS
+
+- Đồng bộ doanh thu thuần từ POS kể từ 20/12/2026. Ngày nhập tay khác số được đưa ra đối soát.
+- Hiển thị hàng bán theo kiểm kê và hàng bán thực tế theo mã và size trong phân hệ kho.
+- Chọn size từng dòng tại mục Thanh toán.

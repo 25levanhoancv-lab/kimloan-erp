@@ -72,6 +72,7 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   const entries:{row:SalesRow;sort:number;day:string|null;start?:string;end?:string|null}[]=[];
   const needle=f.search.toLocaleLowerCase('vi-VN');
   const add=(row:Omit<SalesRow,'sold'|'revenue'|'cost'|'gross'>,sort:number,day:string|null,start?:string,end?:string|null)=>{
+    if(query.get('source')==='inventory'&&row.source!=='inventory')return;
     const period=query.get('period');
     if(period&&row.id!==period)return;
     if(start) {

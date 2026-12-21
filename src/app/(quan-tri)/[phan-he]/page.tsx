@@ -35,7 +35,7 @@ export default async function Section({ params,searchParams }: { params: Promise
     const access=await transaction(client=>readAccess(client,account));
     if (!access(revenue?'revenueRead':'expenseRead')) forbidden();
     return <><div className="page-title"><h1>{sections[section]}</h1></div>
-      {revenue?<RevenueOverview canWrite={access('revenueWrite')} canExport={access('excelOut')} currentMonth={(await searchParams).ky==='thang-nay'}/>:
+      {revenue?<RevenueOverview canWrite={access('revenueWrite')} canSyncPos={account.role==='owner'&&access('revenueWrite')} canExport={access('excelOut')} currentMonth={(await searchParams).ky==='thang-nay'}/>:
         <FinancePanel canWrite={access('expenseWrite')} canExport={access('excelOut')} owner={account.role==='owner'}/>}
     </>;
   }

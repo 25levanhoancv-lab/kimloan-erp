@@ -6,6 +6,7 @@ import { EntryForm } from './entry-form';
 import { ExcelPanel } from './excel-panel';
 import { PeriodPanel } from './period-panel';
 import { SalesPanel } from './sales-panel';
+import { PosSalesPanel } from './pos-sales-panel';
 import { stockTotal } from '../../../lib/stock-total';
 import { InventoryMetrics } from '../inventory-metrics';
 import { at, download, fmt, kindNames, money, stockApi, titles, type Access, type Detail, type Doc, type Inventory, type Item, type Page, type View } from './stock-browser';
@@ -22,6 +23,7 @@ type Ledger = { product: Item; snapshot: { quantity: string | null } | null; mov
 export function Warehouse() {
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<View>('inventory');
+  const [salesSource,setSalesSource]=useState<'inventory'|'pos'>('inventory');
   const [input, setInput] = useState({ q: '', from: '', to: '' });
   const [filter, setFilter] = useState(input);
   const [page, setPage] = useState(1);
@@ -108,7 +110,13 @@ export function Warehouse() {
     {issue && <p className="notice error stock-issue" role="alert">{issue}</p>}
     {excel && access && <ExcelPanel access={access} onSaved={saved}/>}
     {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved} canExport={can('excelOut')}/>}
-    {view==='sales'&&mayRead&&<SalesPanel revision={revision} canExport={can('excelOut')} onManual={id=>void show(id)}/>}
+    {view==='sales'&&mayRead&&<>
+      <nav className="stock-tabs" aria-label="Nguồn hàng đã bán">
+        <button type="button" aria-current={salesSource==='inventory'?'page':undefined} onClick={()=>setSalesSource('inventory')}>Hàng đã bán theo kiểm kê</button>
+        {access?.owner&&<button type="button" aria-current={salesSource==='pos'?'page':undefined} onClick={()=>setSalesSource('pos')}>Hàng đã bán thực tế</button>}
+      </nav>
+      {salesSource==='pos'?<PosSalesPanel/>:<SalesPanel revision={revision} canExport={can('excelOut')} onManual={id=>void show(id)}/>}
+    </>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
     {overview && <InventoryMetrics inventory={overview}/>}
     {access && (mayRead || mayCreate) && <div className="stock-toolbar">

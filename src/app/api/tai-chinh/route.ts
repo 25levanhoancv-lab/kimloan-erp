@@ -7,6 +7,7 @@ import { need, readAccess, transaction } from '../../../server/stock-ledger';
 import { revenueDashboard,resolveRevenue } from '../../../server/revenue-report';
 import { profitReport } from '../../../server/profit-report';
 import { netProfitLabel } from '../../../lib/profit-formula';
+import { syncPosRevenue } from '../../../server/pos-report';
 
 function failure(error: unknown) {
   if (error instanceof StockError) return Response.json({message:error.message}, {status:error.status});
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
     const actor = await currentUser();
     check(actor,'Tài khoản chưa có quyền ghi dữ liệu tài chính.',403);
     const body=record(await request.json());
+    if(body.op==='sync-pos-revenue')return Response.json(await syncPosRevenue(actor));
     if(body.op==='void-expense')return Response.json(await voidExpense(actor,body));
     if(body.op==='resolve-revenue') return Response.json(await transaction(client=>resolveRevenue(client,actor,body)));
     return Response.json(await changeFinance(actor,body),{headers:{'Cache-Control':'no-store'}});

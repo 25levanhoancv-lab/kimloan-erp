@@ -12,6 +12,7 @@ import { dateUntimed } from '../../../server/stock-period-unknown';
 import { skuOrder } from '../../../server/sku-order';
 import { stockTotal } from '../../../lib/stock-total';
 import { salesReport } from '../../../server/sales-report';
+import { posReport, firstPosDay } from '../../../server/pos-report';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -105,6 +106,14 @@ export async function GET(request: Request) {
   try {
     const actor = await account();
     const query = new URL(request.url).searchParams;
+    if(query.get('op')==='pos-sales'){
+      check(actor.role==='owner','Chỉ chủ dự án được xem hàng bán từ POS.',403);
+      const from=query.get('from')||firstPosDay;
+      const to=query.get('to')||undefined;
+      check(/^\d{4}-\d\d-\d\d$/.test(from)&&(!to||(/^\d{4}-\d\d-\d\d$/.test(to)&&to>=from)),'Khoảng ngày không hợp lệ.');
+      const {sales,incomplete}=await posReport(from,to);
+      return json({sales,incomplete});
+    }
     return await transaction(async client => {
       const access = await readAccess(client, actor);
       switch (query.get('op')) {

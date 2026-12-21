@@ -41,7 +41,7 @@ function charts(points:Point[]){
   </div>;
 }
 
-export function RevenueOverview({canWrite,canExport,currentMonth=false}:{canWrite:boolean;canExport:boolean;currentMonth?:boolean}) {
+export function RevenueOverview({canWrite,canExport,canSyncPos,currentMonth=false}:{canWrite:boolean;canExport:boolean;canSyncPos:boolean;currentMonth?:boolean}) {
   const [snapshot,setSnapshot]=useState<Snapshot>();
   const [rows,setRows]=useState<Row[]>([]);
   const [page,setPage]=useState(1);
@@ -108,6 +108,19 @@ export function RevenueOverview({canWrite,canExport,currentMonth=false}:{canWrit
     }catch(error){setIssue(error instanceof Error?error.message:'Không thể lưu doanh thu.');}
     finally{setBusy(false);}
   }
+
+  async function syncPos() {
+    setBusy(true);setIssue('');setNotice('');
+    try {
+      const result=await response<{created:number;updated:number;matched:number;blocked:string[]}>(await fetch('/api/tai-chinh',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'sync-pos-revenue'}),
+      }));
+      setNotice(`POS từ 20/12/2026 · thêm ${result.created}, cập nhật ${result.updated}, đã khớp ${result.matched} ngày.`);
+      if(result.blocked.length)setIssue('Cần đối soát doanh thu ngày '+result.blocked.map(dateLabel).join(', ')+'.');
+      setRevision(v=>v+1);
+    } catch(error) {setIssue(error instanceof Error?error.message:'Không thể đồng bộ doanh thu POS.');}
+    finally{setBusy(false);}
+  }
   const points=snapshot?.series??[];
   const sum=points.reduce((a,p)=>a+BigInt(p.total),0n);
   const highest=points.reduce<Point|undefined>((best,p)=>!best||BigInt(p.total)>BigInt(best.total)?p:best,undefined);
@@ -118,6 +131,7 @@ export function RevenueOverview({canWrite,canExport,currentMonth=false}:{canWrit
       <strong>{show(snapshot?.cards.total)}</strong>
       {canWrite&&<div><button className="button" onClick={()=>setForm(form?undefined:{date:localDay(),amount:'',note:''})}>
         {form?'Đóng biểu mẫu':'+ Ghi nhận doanh thu'}</button></div>}
+      {canSyncPos&&<div><button type="button" className="button" disabled={busy} onClick={()=>void syncPos()}>Đồng bộ doanh thu POS</button></div>}
     </section>
     {form&&<section className="panel"><h2>{form.prior?'Cập nhật doanh thu':'Ghi nhận doanh thu'}</h2>
       <form className="stack" onSubmit={save}>
