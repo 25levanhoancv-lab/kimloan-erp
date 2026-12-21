@@ -198,4 +198,4 @@
 
 - Cải thiện khoảng đệm, thêm chỉ số doanh thu thuần và lọc sản phẩm trong Hàng đã bán thực tế.
 
-- Mục Hàng khách lấy mới trong POS hiển thị thẻ sản phẩm, tìm theo mã hoặc tên không dấu và giữ bộ tìm kiếm khi thêm hàng.
+- Khôi phục ô chọn sản phẩm dạng danh sách trong mục Hàng khách lấy mới của POS.
