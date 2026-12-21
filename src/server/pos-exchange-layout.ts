@@ -10,6 +10,8 @@ const exchangeLayout = String.raw`<style>
 #exchangeDialog .kl-ex-fields label, #exchangeDialog .kl-ex-settings label { display:grid; gap:4px; min-width:0; font-weight:650 }
 #exchangeDialog .kl-ex-fields :is(select,input), #exchangeDialog .kl-ex-settings :is(select,input) { width:100% !important; min-width:0 }
 #exchangeDialog .kl-ex-fields button { background:#e5f1e8; color:#145638; font-weight:700 }
+#exchangeDialog .kl-ex-search input { width:100%; margin-bottom:8px }
+#exchangeDialog .kl-ex-size { display:grid; gap:4px }
 #exchangeDialog .kl-ex-picked { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ebefec; margin:0 }
 #exchangeDialog .kl-ex-picked button { flex:none }
 #exchangeDialog .kl-ex-balance { padding:12px 14px; margin:0 0 12px; background:#e5f1e8; border-radius:8px; font-size:1.12rem; font-weight:750; color:#145638 }
@@ -28,6 +30,16 @@ const exchangeLayout = String.raw`<style>
 (() => {
   if (typeof drawExchange !== 'function') return;
   const original = drawExchange;
+  const originalValidate = validateExchange;
+  validateExchange = function() {
+    originalValidate.apply(this, arguments);
+    const discount = document.getElementById('kl-ex-discount');
+    if (discount && !discount.checkValidity()) {
+      document.getElementById('exConfirm').disabled = true;
+      const hint = document.getElementById('exHint');
+      hint.textContent = [hint.textContent, 'Nhập giảm giá từ 0 đến ' + fmt(ex.calc.subtotal)].filter(Boolean).join(' · ');
+    }
+  };
   function container(tag, className) {
     const node = document.createElement(tag);
     node.className = className;
@@ -64,9 +76,38 @@ const exchangeLayout = String.raw`<style>
     returnSection.append(returnsTitle, returned);
 
     const productSection = container('section', 'kl-ex-step');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Gõ mã hoặc tên sản phẩm';
+    const options = [...product.options];
+    const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    search.addEventListener('input', () => {
+      const query = normalize(search.value.trim());
+      const selected = product.value;
+      const matches = options.filter(option => normalize(option.textContent).includes(query));
+      product.replaceChildren(...matches);
+      const exact = matches.find(option => normalize(p[Number(option.value)].code) === query);
+      if (exact) product.value = exact.value;
+      else if (matches.some(option => option.value === selected)) product.value = selected;
+      addButton.disabled = matches.length === 0;
+    });
+    const searchField = wrapField(search, 'Tìm sản phẩm');
+    searchField.className = 'kl-ex-search';
+    const sizeFields = container('div', 'kl-ex-size');
+    const sizeSelect = document.createElement('select');
+    sizeSelect.setAttribute('aria-label', 'Chọn size');
+    const sizeOptions = dialog.querySelector('#exchangeSizes');
+    sizeSelect.add(new Option('Chọn size', ''));
+    for (const option of sizeOptions?.options ?? []) sizeSelect.add(new Option(option.value, option.value));
+    sizeSelect.addEventListener('change', () => { size.value = sizeSelect.value; });
+    size.addEventListener('input', () => { sizeSelect.value = size.value; });
+    sizeSelect.value = size.value;
+    size.removeAttribute('list');
+    size.placeholder = 'Nhập tay';
+    sizeFields.append(sizeSelect, wrapField(size, 'Size nhập tay'));
     const fields = container('div', 'kl-ex-fields');
-    fields.append(wrapField(product, 'Sản phẩm'), wrapField(size, 'Size'), wrapField(quantity, 'Số lượng'), addButton);
-    productSection.append(productsTitle, fields);
+    fields.append(wrapField(product, 'Sản phẩm'), sizeFields, wrapField(quantity, 'Số lượng'), addButton);
+    productSection.append(productsTitle, searchField, fields);
     for (const row of parts.slice(parts.indexOf(addButton) + 1, parts.indexOf(paymentTitle))) {
       if (row.tagName !== 'P') continue;
       row.classList.add('kl-ex-picked');
@@ -75,20 +116,47 @@ const exchangeLayout = String.raw`<style>
 
     const payment = container('section', 'kl-ex-step');
     const highlight = container('p', 'kl-ex-balance');
-    highlight.textContent = balance.textContent;
-    highlight.dataset.refund = String(balance.textContent.startsWith('Trả khách'));
+    highlight.setAttribute('aria-live', 'polite');
     const totals = container('div', 'kl-ex-totals');
     totals.append(paid, total);
     const settings = container('div', 'kl-ex-settings');
-    settings.append(dialog.querySelector('#exReason').closest('label'),
+    const discount = document.createElement('input');
+    discount.id = 'kl-ex-discount';
+    discount.type = 'number';
+    discount.min = '0';
+    discount.max = String(ex.calc.subtotal);
+    discount.step = '1';
+    discount.required = true;
+    discount.inputMode = 'numeric';
+    discount.value = ex.discountDraft ?? String(ex.calc.discount);
+    const newTotal = document.createElement('b');
+    total.replaceChildren('Tổng bill mới: ', newTotal);
+    const oldTotal = ex.calc.total - ex.calc.diff;
+    function updateDiscount() {
+      if (discount.checkValidity()) {
+        const value = discount.valueAsNumber;
+        const payable = ex.calc.subtotal - value;
+        ex.calc = { ...ex.calc, discount:value, total:payable, diff:payable - oldTotal };
+      }
+      const { total:payable, diff } = ex.calc;
+      newTotal.textContent = discount.checkValidity() ? fmt(payable) : '—';
+      highlight.textContent = !discount.checkValidity() ? 'Kiểm tra lại số tiền giảm giá' :
+        (diff > 0 ? 'Thu thêm: ' : diff < 0 ? 'Trả khách chênh lệch: ' : 'Đổi ngang giá: ') + fmt(Math.abs(diff));
+      highlight.dataset.refund = String(discount.checkValidity() && diff < 0);
+      validateExchange();
+    }
+    discount.addEventListener('input', () => {
+      ex.discountDraft = discount.value;
+      updateDiscount();
+    });
+    settings.append(wrapField(discount, 'Giảm giá bill mới (đ)'), dialog.querySelector('#exReason').closest('label'),
       dialog.querySelector('#exStaff').closest('label'), dialog.querySelector('#exMethod').closest('label'));
     payment.append(paymentTitle, highlight, totals, settings);
 
     const actions = container('footer', 'kl-ex-actions');
     actions.append(hint, close, confirm);
-    const sizeOptions = dialog.querySelector('#exchangeSizes');
     dialog.replaceChildren(title, returnSection, productSection, payment, actions);
-    if (sizeOptions) dialog.append(sizeOptions);
+    updateDiscount();
   }
   drawExchange = function() {
     original.apply(this, arguments);
