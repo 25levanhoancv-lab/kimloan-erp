@@ -50,10 +50,10 @@ export function PosSalesPanel(){
         <div><span>Số lượng bán ròng</span><strong>{fmt(String(sold-returned))}</strong></div>
       </div>
       {rows.length?<div className="table-scroll"><table>
-        <thead><tr><th>Ngày</th><th>Mã hàng</th><th>Tên sản phẩm</th><th>Size</th><th>Bán và giao khi đổi</th><th>Nhận lại khi đổi</th><th>Bán ròng</th></tr></thead>
+        <thead><tr><th>Ngày</th><th>Mã hàng</th><th>Tên sản phẩm</th><th>Size</th><th>Số lượng bán (bán ròng)</th></tr></thead>
         <tbody>{rows.map(row=><tr key={JSON.stringify([row.day,row.sku,row.size])}>
           <td>{displayDate(row.day)}</td><td>{row.sku}</td><td>{row.name}</td><td>{row.size}</td>
-          <td>{fmt(String(row.sold))}</td><td>{fmt(String(row.returned))}</td><td>{fmt(String(row.sold-row.returned))}</td>
+          <td>{fmt(String(row.sold-row.returned))}</td>
         </tr>)}</tbody>
       </table></div>:<p>Chưa có hàng bán POS phù hợp bộ lọc.</p>}
     </>}
