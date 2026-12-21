@@ -189,3 +189,7 @@
 - Đồng bộ doanh thu thuần từ POS kể từ 20/12/2026. Ngày nhập tay khác số được đưa ra đối soát.
 - Hiển thị hàng bán theo kiểm kê và hàng bán thực tế theo mã và size trong phân hệ kho.
 - Chọn size từng dòng tại mục Thanh toán.
+
+## Tổng quan POS
+
+- Sắp xếp lại các thẻ doanh thu, số bán mới, chỉ số trung bình, thanh toán và đổi hàng. Bỏ thẻ Sản phẩm bán ròng khỏi Tổng quan.

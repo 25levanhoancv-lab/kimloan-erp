@@ -3,6 +3,7 @@ import {createHash, randomBytes} from 'node:crypto';
 import {currentUser} from './auth';
 import {hasSameOrigin} from '../lib/request-origin';
 import {addCheckoutSizes} from './pos-checkout-sizes';
+import {addPosOverviewLayout} from './pos-overview-layout';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -53,7 +54,7 @@ async function relay(req:Request) {
       if(!upstream.ok) return fail(502);
       const html=(await upstream.text()).replaceAll("'/api/","'/api/quay?path=/api/")
         .replace('href="/logout"','target="_top" href="/"').replace('>Đăng xuất</a>','>Về ERP</a>');
-      return new Response(addCheckoutSizes(html),{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+      return new Response(addPosOverviewLayout(addCheckoutSizes(html)),{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }
     if(!upstream.headers.get('content-type')?.includes('application/json')) return fail(502);
