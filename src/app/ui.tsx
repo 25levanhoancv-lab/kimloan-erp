@@ -1,5 +1,7 @@
 'use client';
 
+import {createPortal} from 'react-dom';
+import {Maximize,Minimize,Scale,X} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useActionState, useState, useRef, useEffect } from 'react';
@@ -142,16 +144,66 @@ function reconcile(history:Bill[], day:string, products:ProductRow[]) {
 const posOrigin='https://kimloan-erp.onrender.com';
 export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
   const frame=useRef<HTMLIFrameElement>(null);
-  const popup=useRef<Window|null>(null);
-  const [separate,setSeparate]=useState(false);
+  const desk=useRef<HTMLDivElement>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [bar,setBar]=useState<HTMLElement|null>(null);
+  const [wide,setWide]=useState(false);
+  const [loaded,setLoaded]=useState(false);
+  useEffect(()=>{
+    setBar(document.querySelector<HTMLElement>('.topbar .top-title'));
+    function changed(){setWide(document.fullscreenElement===desk.current)}
+    function escape(ev:KeyboardEvent){
+      if(ev.key==='Escape'&&!document.fullscreenElement&&!dialog.current?.open)setWide(false);
+    }
+    document.addEventListener('fullscreenchange',changed);
+    window.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('fullscreenchange',changed);window.removeEventListener('keydown',escape)};
+  },[]);
+  async function expand(){
+    if(wide){
+      if(document.fullscreenElement===desk.current && document.fullscreenElement)await document.exitFullscreen();
+      setWide(false);return;
+    }
+    setWide(true);
+    try {await desk.current?.requestFullscreen?.();} catch { /* Fit the viewport if OS fullscreen is unavailable. */ }
+  }
+  function fitDesk(){
+    const doc=frame.current?.contentDocument;
+    if(!doc)return;
+    const nav=doc.querySelector('body > nav');
+    if(!nav)return;
+    const style=doc.createElement('style');
+    style.textContent=`@media screen {
+      body>header{display:none!important}
+      body>nav,body>main{width:100%;max-width:none!important;box-sizing:border-box;margin:0}
+      body>nav{position:sticky;top:0;z-index:12;align-items:center;background:#fff;border-bottom:1px solid #dce6df;border-radius:0;gap:4px;padding:8px 14px;box-shadow:0 2px 5px #14382206}
+      body>nav button{font-size:14px;padding:10px 14px;min-height:38px;border-radius:8px}
+      body>nav #syncStatus{margin-left:auto;color:#245f43;font-size:12px;font-weight:600;padding:6px 9px;border-radius:20px;background:#edf6ee}
+      body>main{padding:14px;background:#f5f6f8}
+      body>main .panel{min-width:0;padding:16px;border-radius:12px}
+      body>main .layout{gap:14px}
+      body>main .products{gap:9px}
+      body>main h2{margin:6px 0 12px}
+      body>main section{min-width:0}
+      @media(max-width:950px){body>nav{padding:6px;gap:2px}body>nav button{font-size:13px;padding:8px}body>main{padding:8px}body>main .panel{padding:12px}}
+      @media(max-width:650px){body>nav{position:static}body>nav button{flex:1 0 auto;min-height:36px}body>nav #syncStatus{margin:auto}}
+    }`;
+    doc.head.appendChild(style);
+    const status=doc.getElementById('syncStatus');
+    if(status)nav.appendChild(status);
+    doc.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!document.fullscreenElement&&!doc.querySelector('dialog[open]'))setWide(false);
+    });
+    setLoaded(true);
+  }
   const [day,setDay]=useState(today);
   const [request,setRequest]=useState('');
   const [notice,setNotice]=useState('');
   const [report,setReport]=useState<(ReturnType<typeof daily> & ReturnType<typeof reconcile>)|null>(null);
   useEffect(()=>{
     if(!request) return;
-    const source=separate ? popup.current : frame.current?.contentWindow;
-    if(!source || source.closed){setRequest('');setNotice('Hãy mở lại quầy riêng hoặc chọn quầy trong trang.');return;}
+    const source=frame.current?.contentWindow;
+    if(!source || source.closed){setRequest('');setNotice('Hãy đợi quầy tải xong và thử lại.');return;}
     function receive(e:MessageEvent) {
       if(e.origin!==posOrigin || e.source!==source || e.data?.type!=='kl-pos-result' ||
          e.data.requestId!==request || e.data.day!==day) return;
@@ -166,22 +218,49 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     const timer=setTimeout(()=>{setRequest('');setNotice('Quầy chưa phản hồi. Đợi quầy tải xong rồi lấy lại số liệu.');},18000);
     source.postMessage({type:'kl-pos-read',day,requestId:request},posOrigin);
     return ()=>{clearTimeout(timer);window.removeEventListener('message',receive);};
-  },[request,day,products,separate]);
-  return <>
-    <div className="page-title"><h1>Bán hàng POS</h1><button className="button secondary" onClick={()=>{
-      if(!popup.current || popup.current.closed) popup.current=window.open('/api/quay','_blank');
-      if(popup.current){popup.current.focus();setSeparate(true);setNotice('');setReport(null);setRequest('');}
-      else setNotice('Trình duyệt đã chặn cửa sổ POS. Hãy cho phép mở cửa sổ cho ERP.');
-    }}>Mở rộng quầy</button></div>
-    <p className="muted">Quầy dùng phiên đăng nhập ERP của chủ dự án. Hãy hoàn tất hoặc tạm giữ đơn trước khi rời trang. Khi dùng máy chung, đóng cửa sổ quầy riêng và đăng xuất ERP.</p>
-    <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} src="/api/quay" style={{width:'100%',height:'80vh',border:0,borderRadius:14}}/>
-    <section className="panel">
-    <h2>Đối chiếu hóa đơn POS</h2>
+  },[request,day,products]);
+  const controls=<div className="kl-controls">
+    <button type="button" onClick={()=>dialog.current?.showModal()}><Scale size={17}/>Đối chiếu</button>
+    <button type="button" className="kl-expand" aria-pressed={wide} onClick={expand}>
+      {wide?<Minimize size={17}/>:<Maximize size={17}/>} {wide?'Thu nhỏ':'Toàn màn hình'}
+    </button>
+  </div>;
+  return <div ref={desk} className={wide?'kl-desk kl-wide':'kl-desk'}>
+    <style>{`
+      .workspace:has(.kl-desk){height:100dvh;display:flex;flex-direction:column;min-width:0}
+      .main:has(>.kl-desk){padding:0;margin:0;width:100%;max-width:none;flex:1;min-height:0}
+      .shell:has(.kl-desk)>.sidebar{overflow-y:auto}
+      .workspace:has(.kl-desk)>.topbar{padding:8px 16px;min-height:56px;flex:none}
+      .workspace:has(.kl-desk) .top-title{flex:1;min-width:0}
+      .workspace:has(.kl-desk) .mobile-nav nav{z-index:50;max-height:80dvh;overflow:auto}
+      .kl-desk{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;background:#f5f6f8}
+      .kl-desk.kl-wide,.kl-desk:fullscreen{position:fixed;inset:0;z-index:9999;width:100%;height:100dvh}
+      .kl-desk iframe{display:block;border:0;width:100%;flex:1;min-height:0;background:white}
+      .kl-controls,.kl-fullbar,.kl-controls button{display:flex;align-items:center;gap:8px}
+      .kl-controls{margin-left:auto}
+      .kl-fullbar{padding:6px 14px;background:white;border-bottom:1px solid #dce6df;flex:none}
+      .kl-controls button,.kl-close{cursor:pointer;background:#fff;color:#145335;border:1px solid #d1e2d8;padding:8px 12px;min-height:36px;border-radius:8px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
+      .kl-controls button.kl-expand{background:#145335;color:white;border-color:#145335}
+      .kl-controls button:hover,.kl-close:hover{filter:brightness(.94)}
+      .kl-report{width:min(1060px,96vw);max-height:90dvh;overflow:auto;color:inherit;border:1px solid #dde6df;border-radius:16px;padding:22px;margin:auto}
+      .kl-report::backdrop{background:#10231f66}
+      .kl-close{float:right;display:flex;align-items:center;gap:5px}
+      @media(max-width:1100px){.workspace:has(.kl-desk) .top-title>span{display:none}}
+      @media(max-width:660px){.workspace:has(.kl-desk) .account>span,.kl-fullbar strong{display:none}
+        .workspace:has(.kl-desk)>.topbar{padding:6px;gap:4px}
+        .kl-controls{gap:4px}.kl-controls button{font-size:12px;padding:6px 8px;gap:4px}}
+      @media(max-width:420px){.kl-controls button svg{display:none}.workspace:has(.kl-desk) .top-title{gap:4px}}
+    `}</style>
+    {bar&&!wide?createPortal(controls,bar):<div className="kl-fullbar"><strong>Kim Loan · Bán hàng POS</strong>{controls}</div>}
+    <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} onLoad={fitDesk} src="/api/quay"/>
+    <dialog className="kl-report" ref={dialog} aria-labelledby="kl-report-title">
+    <button type="button" className="kl-close" onClick={()=>dialog.current?.close()}><X size={16}/>Đóng</button>
+    <h2 id="kl-report-title">Đối chiếu hóa đơn POS</h2>
     <p>Số đã bán theo kiểm kê = tổng số đã nhập − số còn thực tế. <Link href="/hang-ton">Mở Hàng tồn &amp; đã bán</Link></p>
     <p>ERP không tự trừ kho hoặc ghi doanh thu từ POS. Đơn đổi chỉ tính tiền chênh lệch. Đơn hủy và hoàn không tính vào số bán.</p>
     <form className="actions" onSubmit={e=>{e.preventDefault();setReport(null);setNotice('Đang lấy số liệu…');setRequest(crypto.randomUUID());}}>
-      <label>Nguồn <select value={separate?"popup":"frame"} onChange={e=>{setSeparate(e.target.value==="popup");setReport(null);setRequest("");setNotice("");}}><option value="frame">Quầy trong trang</option><option value="popup">Quầy riêng</option></select></label><label>Ngày bán <input required type="date" value={day} onChange={e=>{setDay(e.target.value);setReport(null);setNotice('');setRequest('');}}/></label>
-      <button disabled={!!request} className="button primary">Lấy số liệu POS</button>
+      <label>Ngày bán <input required type="date" value={day} onChange={e=>{setDay(e.target.value);setReport(null);setNotice('');setRequest('');}}/></label>
+      <button disabled={!!request||!loaded} className="button primary">Lấy số liệu POS</button>
     </form>
     <p role="status">{notice}</p>
     {report && <>
@@ -191,6 +270,6 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
       <div style={{overflowX:'auto'}}><table><thead><tr>{['Mã','Sản phẩm','Cỡ','Đơn vị','Giao','Nhận lại','Bán ròng POS','Danh mục ERP'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{report.items.map(r=><tr key={r.key}><td>{r.sku}</td><td>{r.name}</td><td>{r.size}</td><td>{r.unit}</td><td>{r.out}</td><td>{r.returned}</td><td>{r.out-r.returned}</td><td>{r.state}</td></tr>)}</tbody></table></div>
     </>}
-    </section>
-  </>;
+    </dialog>
+  </div>;
 }
