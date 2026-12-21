@@ -34,11 +34,9 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
     ['Tỷ suất khuyến mãi và mất hàng',profit?.ratios.gapOnTheoretical??null,'#a52f42'],
   ] as const;
   const rateScale=Math.max(100,...rates.map(([,value])=>Math.abs(value??0)));
-  const business = process.env.KIMLOAN_DB_NAME === 'kimloan_business_tuy_loan';
   return <>
-    <div className="page-title"><div><p className="eyebrow">CHI NHÁNH TÚY LOAN</p><h1>Tổng quan</h1><p className="muted">Theo dõi tình trạng các phân hệ của KIM LOAN ERP.</p></div>
+    <div className="page-title"><div><p className="eyebrow">CHI NHÁNH TÚY LOAN</p><h1>Tổng quan</h1></div>
       {result && <Link className="button primary" href="/san-pham">Mở danh mục <ArrowUpRight size={17}/></Link>}</div>
-    <p className="notice">{business?"Dữ liệu kinh doanh cục bộ":"Môi trường kiểm thử cục bộ · Dữ liệu giả lập"}</p>
     {metrics && <>
       {profit&&<section className="business-metrics history" aria-label="Chỉ số kinh doanh chính">
         <Link href="/doanh-thu?ky=thang-nay" className="panel business-kpi business-month">
