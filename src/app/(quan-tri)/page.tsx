@@ -35,7 +35,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{tu
   ] as const;
   const rateScale=Math.max(100,...rates.map(([,value])=>Math.abs(value??0)));
   return <>
-    <div className="page-title"><div><p className="eyebrow">CHI NHÁNH TÚY LOAN</p><h1>Tổng quan</h1></div>
+    <div className="page-title"><div><h1>Tổng quan</h1></div>
       {result && <Link className="button primary" href="/san-pham">Mở danh mục <ArrowUpRight size={17}/></Link>}</div>
     {metrics && <>
       {profit&&<section className="business-metrics history" aria-label="Chỉ số kinh doanh chính">
