@@ -203,3 +203,5 @@
 - POS đổi hàng hỗ trợ gõ tìm sản phẩm, chọn hoặc nhập tay size và sửa giảm giá bill mới ngay khi đối chiếu thanh toán.
 
 - Gộp chức năng gõ và chọn từ danh sách vào cùng một ô Sản phẩm và một ô Size khi đổi hàng POS.
+
+- Mở Đổi hàng POS toàn màn hình, thêm nút về lịch sử và xếp từng mục đối chiếu thanh toán trên một dòng riêng.

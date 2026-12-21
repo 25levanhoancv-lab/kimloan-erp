@@ -1,8 +1,12 @@
 import 'server-only';
 
 const exchangeLayout = String.raw`<style>
-#exchangeDialog { width:min(800px,calc(100% - 24px)); max-width:none; max-height:calc(100% - 24px); padding:clamp(12px,3vw,24px); border:1px solid #d9e5dd; border-radius:14px; overflow:auto }
-#exchangeDialog .kl-ex-step { margin:12px 0; padding:14px; border:1px solid #d9e5dd; border-radius:10px }
+#exchangeDialog { position:fixed; inset:0; box-sizing:border-box; width:100% !important; height:100%; max-width:none; max-height:none !important; margin:0; padding:0 !important; border:0 !important; border-radius:0 !important; overflow:auto; background:#f5f6f8 }
+#exchangeDialog .kl-ex-header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px clamp(12px,3vw,28px); background:white; border-bottom:1px solid #d9e5dd }
+#exchangeDialog .kl-ex-header h2 { margin:0; font-size:clamp(1rem,3vw,1.4rem); overflow-wrap:anywhere }
+#exchangeDialog .kl-ex-content { box-sizing:border-box; display:grid; align-items:start; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:16px; max-width:1280px; padding:0 clamp(12px,3vw,28px); margin:auto; min-height:calc(100% - 160px) }
+#exchangeDialog .kl-ex-content>* { min-width:0 }
+#exchangeDialog .kl-ex-step { margin:12px 0; padding:14px; background:white; border:1px solid #d9e5dd; border-radius:10px }
 #exchangeDialog .kl-ex-step h3, #exchangeDialog .kl-ex-step .kl-ex-title { font-size:1rem; font-weight:750; margin:0 0 10px; color:#19372a }
 #exchangeDialog .kl-ex-step table { margin:0 }
 #exchangeDialog .kl-ex-step td:last-child { text-align:right }
@@ -14,15 +18,18 @@ const exchangeLayout = String.raw`<style>
 #exchangeDialog .kl-ex-picked button { flex:none }
 #exchangeDialog .kl-ex-balance { padding:12px 14px; margin:0 0 12px; background:#e5f1e8; border-radius:8px; font-size:1.12rem; font-weight:750; color:#145638 }
 #exchangeDialog .kl-ex-balance[data-refund="true"] { background:#fff3e9; color:#83420b }
-#exchangeDialog .kl-ex-totals, #exchangeDialog .kl-ex-settings { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 10px }
+#exchangeDialog .kl-ex-totals, #exchangeDialog .kl-ex-settings { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); margin:0 0 12px }
 #exchangeDialog .kl-ex-totals p, #exchangeDialog .kl-ex-settings p { margin:0 }
-#exchangeDialog .kl-ex-actions { position:sticky; bottom:0; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 0; background:white; border-top:1px solid #d9e5dd; z-index:1 }
+#exchangeDialog .kl-ex-actions { position:sticky; bottom:0; display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; padding:10px clamp(12px,3vw,28px); background:white; border-top:1px solid #d9e5dd; z-index:1 }
 #exchangeDialog .kl-ex-actions [role="status"] { margin:0; flex:1 0 100%; font-size:.85rem }
 #exchangeDialog .kl-ex-actions [role="status"]:empty { display:none }
 @media(max-width:540px) {
   #exchangeDialog .kl-ex-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto }
   #exchangeDialog .kl-ex-fields label:first-child { grid-column:1 / -1 }
   #exchangeDialog .kl-ex-step { padding:10px }
+}
+@media(max-width:820px) {
+  #exchangeDialog .kl-ex-content { grid-template-columns:minmax(0,1fr); gap:0 }
 }
 </style><script>
 (() => {
@@ -152,7 +159,17 @@ const exchangeLayout = String.raw`<style>
 
     const actions = container('footer', 'kl-ex-actions');
     actions.append(hint, close, confirm);
-    dialog.replaceChildren(title, returnSection, productSection, payment, actions);
+    const header = container('header', 'kl-ex-header');
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = '← Về lịch sử';
+    back.addEventListener('click', () => dialog.close());
+    header.append(back, title);
+    const goods = document.createElement('div');
+    goods.append(returnSection, productSection);
+    const content = container('main', 'kl-ex-content');
+    content.append(goods, payment);
+    dialog.replaceChildren(header, content, actions);
     updateDiscount();
   }
   drawExchange = function() {

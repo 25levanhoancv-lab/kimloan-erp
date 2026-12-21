@@ -146,8 +146,10 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
   const frame=useRef<HTMLIFrameElement>(null);
   const desk=useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
+  const exchangeObserver=useRef<MutationObserver|null>(null);
   const [bar,setBar]=useState<HTMLElement|null>(null);
   const [wide,setWide]=useState(false);
+  const [exchanging,setExchanging]=useState(false);
   const [loaded,setLoaded]=useState(false);
   useEffect(()=>{
     setBar(document.querySelector<HTMLElement>('.topbar .top-title'));
@@ -157,7 +159,7 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     }
     document.addEventListener('fullscreenchange',changed);
     window.addEventListener('keydown',escape);
-    return ()=>{document.removeEventListener('fullscreenchange',changed);window.removeEventListener('keydown',escape)};
+    return ()=>{document.removeEventListener('fullscreenchange',changed);window.removeEventListener('keydown',escape);exchangeObserver.current?.disconnect()};
   },[]);
   async function expand(){
     if(wide){
@@ -168,6 +170,8 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     try {await desk.current?.requestFullscreen?.();} catch { /* Fit the viewport if OS fullscreen is unavailable. */ }
   }
   function fitDesk(){
+    exchangeObserver.current?.disconnect();
+    setExchanging(false);
     const doc=frame.current?.contentDocument;
     if(!doc)return;
     const nav=doc.querySelector('body > nav');
@@ -191,6 +195,11 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     doc.head.appendChild(style);
     const status=doc.getElementById('syncStatus');
     if(status)nav.appendChild(status);
+    const updateExchange=()=>setExchanging(!!doc.querySelector('#exchangeDialog[open]'));
+    const observer=new MutationObserver(updateExchange);
+    observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+    exchangeObserver.current=observer;
+    updateExchange();
     doc.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!document.fullscreenElement&&!doc.querySelector('dialog[open]'))setWide(false);
     });
@@ -225,7 +234,7 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
       {wide?<Minimize size={17}/>:<Maximize size={17}/>} {wide?'Thu nhỏ':'Toàn màn hình'}
     </button>
   </div>;
-  return <div ref={desk} className={wide?'kl-desk kl-wide':'kl-desk'}>
+  return <div ref={desk} className={'kl-desk'+(wide?' kl-wide':'')+(exchanging?' kl-exchanging':'')}>
     <style>{`
       .workspace:has(.kl-desk){height:100dvh;display:flex;flex-direction:column;min-width:0}
       .main:has(>.kl-desk){padding:0;margin:0;width:100%;max-width:none;flex:1;min-height:0}
@@ -234,7 +243,8 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
       .workspace:has(.kl-desk) .top-title{flex:1;min-width:0}
       .workspace:has(.kl-desk) .mobile-nav nav{z-index:50;max-height:80dvh;overflow:auto}
       .kl-desk{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;background:#f5f6f8}
-      .kl-desk.kl-wide,.kl-desk:fullscreen{position:fixed;inset:0;z-index:9999;width:100%;height:100dvh}
+      .kl-desk.kl-wide,.kl-desk.kl-exchanging,.kl-desk:fullscreen{position:fixed;inset:0;z-index:9999;width:100%;height:100dvh}
+      .kl-desk.kl-exchanging>.kl-fullbar{display:none}
       .kl-desk iframe{display:block;border:0;width:100%;flex:1;min-height:0;background:white}
       .kl-controls,.kl-fullbar,.kl-controls button{display:flex;align-items:center;gap:8px}
       .kl-controls{margin-left:auto}
@@ -251,7 +261,7 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
         .kl-controls{gap:4px}.kl-controls button{font-size:12px;padding:6px 8px;gap:4px}}
       @media(max-width:420px){.kl-controls button svg{display:none}.workspace:has(.kl-desk) .top-title{gap:4px}}
     `}</style>
-    {bar&&!wide?createPortal(controls,bar):<div className="kl-fullbar"><strong>Kim Loan · Bán hàng POS</strong>{controls}</div>}
+    {!exchanging&&(bar&&!wide?createPortal(controls,bar):<div className="kl-fullbar"><strong>Kim Loan · Bán hàng POS</strong>{controls}</div>)}
     <iframe title="Quầy bán hàng Kim Loan" referrerPolicy="no-referrer" ref={frame} onLoad={fitDesk} src="/api/quay"/>
     <dialog className="kl-report" ref={dialog} aria-labelledby="kl-report-title">
     <button type="button" className="kl-close" onClick={()=>dialog.current?.close()}><X size={16}/>Đóng</button>
