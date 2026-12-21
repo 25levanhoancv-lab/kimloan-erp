@@ -5,6 +5,7 @@ import {hasSameOrigin} from '../lib/request-origin';
 import {addCheckoutSizes} from './pos-checkout-sizes';
 import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
+import {addPosExchangeLayout} from './pos-exchange-layout';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -55,7 +56,7 @@ async function relay(req:Request) {
       if(!upstream.ok) return fail(502);
       const html=(await upstream.text()).replaceAll("'/api/","'/api/quay?path=/api/")
         .replace('href="/logout"','target="_top" href="/"').replace('>Đăng xuất</a>','>Về ERP</a>');
-      const content=addPosSalesReport(addPosOverviewLayout(addCheckoutSizes(html)));
+      const content=addPosExchangeLayout(addPosSalesReport(addPosOverviewLayout(addCheckoutSizes(html))));
       return new Response(content,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }
