@@ -195,3 +195,5 @@
 - Sắp xếp lại các thẻ doanh thu, số bán mới, chỉ số trung bình, thanh toán và đổi hàng. Bỏ thẻ Sản phẩm bán ròng khỏi Tổng quan.
 
 - Màn Bán hàng POS có báo cáo xếp hạng sản phẩm và size theo khoảng ngày, dựa trên lượng bán sau đổi hàng.
+
+- Cải thiện khoảng đệm, thêm chỉ số doanh thu thuần và lọc sản phẩm trong Hàng đã bán thực tế.

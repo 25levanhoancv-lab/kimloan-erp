@@ -111,8 +111,9 @@ export async function GET(request: Request) {
       const from=query.get('from')||firstPosDay;
       const to=query.get('to')||undefined;
       check(/^\d{4}-\d\d-\d\d$/.test(from)&&(!to||(/^\d{4}-\d\d-\d\d$/.test(to)&&to>=from)),'Khoảng ngày không hợp lệ.');
-      const {sales,incomplete}=await posReport(from,to);
-      return json({sales,incomplete});
+      const {sales,incomplete,daily}=await posReport(from,to);
+      const netRevenue=daily.length?String(daily.reduce((total,[,amount])=>total+BigInt(amount),0n)):null;
+      return json({sales,incomplete,netRevenue});
     }
     return await transaction(async client => {
       const access = await readAccess(client, actor);
