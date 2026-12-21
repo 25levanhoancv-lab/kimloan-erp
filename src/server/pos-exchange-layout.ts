@@ -46,6 +46,45 @@ const exchangeLayout = String.raw`<style>
 </style><script>
 (() => {
   if (typeof drawExchange !== 'function') return;
+  const asyncExchange = typeof finishExchange === 'function' && finishExchange.length === 1;
+  let savingExchange = false;
+  window.klSaveExchange = async function(index, oldBill, bill) {
+    if (savingExchange) return;
+    const dialog = document.getElementById('exchangeDialog');
+    const status = document.getElementById('exHint');
+    const controls = dialog.querySelectorAll('button,input,select');
+    for (const control of controls) control.disabled = true;
+    const preventClose = event => event.preventDefault();
+    dialog.addEventListener('cancel', preventClose);
+    savingExchange = true;
+    status.textContent = 'Đang lưu phiếu đổi hàng…';
+    const history = [...h];
+    history[index] = {...oldBill,status:'exchanged',exchangeTo:bill.short,reason:bill.exchangeReason,reversedAt:bill.date};
+    history.unshift(bill);
+    try {
+      const response = await fetch('/api/quay?path=/api/state', {
+        method:'POST', headers:{'X-POS':'1','Content-Type':'application/json'},
+        body:JSON.stringify({rev,p,h:history,ops}), signal:AbortSignal.timeout(95000)
+      });
+      if (response.status !== 200) throw Error('POS');
+      const result = await response.json();
+      if (!Number.isInteger(result.rev) || result.rev <= rev) throw Error('POS');
+      rev = result.rev;
+    } catch {
+      setSyncStatus('Chưa xác minh được kết quả lưu');
+      status.textContent = 'Chưa xác minh được kết quả lưu. Về lịch sử, tải lại trang và kiểm tra bill trước khi thử lại.';
+      dialog.querySelector('.kl-ex-header button').disabled = false;
+      return;
+    } finally {
+      savingExchange = false;
+      dialog.removeEventListener('cancel', preventClose);
+    }
+    h = history;
+    setSyncStatus('Đã lưu');
+    dialog.close();
+    show(bill);
+    setTimeout(() => { historyRender(); customersRender(); renderOps(); }, 0);
+  };
   const original = drawExchange;
   const originalValidate = validateExchange;
   validateExchange = function() {
@@ -199,7 +238,13 @@ const exchangeLayout = String.raw`<style>
     payment.append(paymentTitle, highlight, totals, settings);
 
     const actions = container('footer', 'kl-ex-actions');
-    actions.append(hint, close, confirm);
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.textContent = 'Xem trước hóa đơn';
+    preview.addEventListener('click', () => finishExchange(true));
+    actions.append(hint, close);
+    if (asyncExchange) actions.append(preview);
+    actions.append(confirm);
     const header = container('header', 'kl-ex-header');
     const back = document.createElement('button');
     back.type = 'button';
@@ -222,6 +267,15 @@ const exchangeLayout = String.raw`<style>
 </script>`;
 
 export function addPosExchangeLayout(html:string) {
+  const save = "h[i]={...b,status:'exchanged',exchangeTo:n.short,reason:ex.reason,reversedAt:now.toISOString()};h.unshift(n);try{persist()}catch(e){h.shift();h[i]=b;return}$('exchangeDialog').close();historyRender();customersRender();renderOps();show(n)";
+  const confirm = "if(!confirm(v.diff<0?";
+  const validation = "if(!ex.returns.some(Boolean)||!ex.items.length||!ex.reason?.trim())return alert('Chọn hàng trả, hàng mới và lý do');";
+  if (html.includes(save) && html.includes('function finishExchange(){') && html.includes(confirm) && html.includes(validation)) {
+    html = html.replace('function finishExchange(){', 'function finishExchange(draft){')
+      .replace(validation, "if($('kl-ex-discount')&&!$('kl-ex-discount').checkValidity())return;if(!ex.returns.some(Boolean)||!ex.items.length||(!draft&&!ex.reason?.trim()))return alert('Chọn hàng trả, hàng mới và lý do');")
+      .replace(confirm, "if(!draft&&!confirm(v.diff<0?")
+      .replace(save, "if(draft){show(n,true);return}void window.klSaveExchange(i,b,n)");
+  }
   return /<\/body\s*>/i.test(html)
     ? html.replace(/<\/body\s*>/i, () => exchangeLayout + '</body>')
     : html + exchangeLayout;
