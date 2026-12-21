@@ -201,3 +201,5 @@
 - Khôi phục ô chọn sản phẩm dạng danh sách trong mục Hàng khách lấy mới của POS.
 
 - POS đổi hàng hỗ trợ gõ tìm sản phẩm, chọn hoặc nhập tay size và sửa giảm giá bill mới ngay khi đối chiếu thanh toán.
+
+- Gộp chức năng gõ và chọn từ danh sách vào cùng một ô Sản phẩm và một ô Size khi đổi hàng POS.
