@@ -197,3 +197,5 @@
 - Màn Bán hàng POS có báo cáo xếp hạng sản phẩm và size theo khoảng ngày, dựa trên lượng bán sau đổi hàng.
 
 - Cải thiện khoảng đệm, thêm chỉ số doanh thu thuần và lọc sản phẩm trong Hàng đã bán thực tế.
+
+- Mục Hàng khách lấy mới trong POS hiển thị thẻ sản phẩm, tìm theo mã hoặc tên không dấu và giữ bộ tìm kiếm khi thêm hàng.
