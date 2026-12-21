@@ -1,6 +1,21 @@
 import 'server-only';
 
 const checkoutSizes = String.raw`<style>
+  #sale > .panel > .eyebrow {
+    font-family: system-ui, "Segoe UI", sans-serif;
+    font-size: .875rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    line-height: 1.4;
+    margin-bottom: .35rem;
+  }
+  #sale h2 > #count {
+    display: block;
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-top: .25rem;
+  }
   #cart .kl-line-size { display:inline-flex; align-items:center; gap:.4rem; margin-top:.35rem; font-size:.8rem }
   #cart .kl-line-size select { width:auto; min-width:5.25rem; padding:.35rem .45rem }
 </style><script>
