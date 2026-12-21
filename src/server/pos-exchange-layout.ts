@@ -4,13 +4,20 @@ const exchangeLayout = String.raw`<style>
 #exchangeDialog { position:fixed; inset:0; box-sizing:border-box; width:100% !important; height:100%; max-width:none; max-height:none !important; margin:0; padding:0 !important; border:0 !important; border-radius:0 !important; overflow:auto; background:#f5f6f8 }
 #exchangeDialog .kl-ex-header { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px clamp(12px,3vw,28px); background:white; border-bottom:1px solid #d9e5dd }
 #exchangeDialog .kl-ex-header h2 { margin:0; font-size:clamp(1rem,3vw,1.4rem); overflow-wrap:anywhere }
-#exchangeDialog .kl-ex-content { box-sizing:border-box; display:grid; align-items:start; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:16px; max-width:1280px; padding:0 clamp(12px,3vw,28px); margin:auto; min-height:calc(100% - 160px) }
+#exchangeDialog .kl-ex-content { box-sizing:border-box; display:grid; align-items:start; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr); gap:16px; max-width:1600px; padding:0 clamp(12px,3vw,28px); margin:auto; min-height:calc(100% - 160px) }
 #exchangeDialog .kl-ex-content>* { min-width:0 }
+#exchangeDialog .kl-ex-catalog input { box-sizing:border-box; width:100%; margin:4px 0 10px }
+#exchangeDialog .kl-ex-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr)); gap:8px; max-height:55dvh; overflow:auto; padding:3px }
+#exchangeDialog .kl-ex-card { display:grid; gap:4px; align-content:start; min-width:0; padding:10px; text-align:left; white-space:normal; overflow-wrap:anywhere }
+#exchangeDialog .kl-ex-card small { color:#53635b }
+#exchangeDialog .kl-ex-card strong { color:#145638 }
+#exchangeDialog .kl-ex-card[aria-pressed="true"] { background:#e5f1e8; border-color:#20734c }
+#exchangeDialog .kl-ex-selection { grid-column:1 / -1; margin:0; font-weight:650; overflow-wrap:anywhere }
 #exchangeDialog .kl-ex-step { margin:12px 0; padding:14px; background:white; border:1px solid #d9e5dd; border-radius:10px }
 #exchangeDialog .kl-ex-step h3, #exchangeDialog .kl-ex-step .kl-ex-title { font-size:1rem; font-weight:750; margin:0 0 10px; color:#19372a }
 #exchangeDialog .kl-ex-step table { margin:0 }
 #exchangeDialog .kl-ex-step td:last-child { text-align:right }
-#exchangeDialog .kl-ex-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,7rem) minmax(0,5rem) auto; align-items:end; gap:8px }
+#exchangeDialog .kl-ex-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,6rem) auto; align-items:end; gap:8px }
 #exchangeDialog .kl-ex-fields label, #exchangeDialog .kl-ex-settings label { display:grid; gap:4px; min-width:0; font-weight:650 }
 #exchangeDialog .kl-ex-fields :is(select,input), #exchangeDialog .kl-ex-settings :is(select,input) { width:100% !important; min-width:0 }
 #exchangeDialog .kl-ex-fields button { background:#e5f1e8; color:#145638; font-weight:700 }
@@ -25,11 +32,16 @@ const exchangeLayout = String.raw`<style>
 #exchangeDialog .kl-ex-actions [role="status"]:empty { display:none }
 @media(max-width:540px) {
   #exchangeDialog .kl-ex-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto }
-  #exchangeDialog .kl-ex-fields label:first-child { grid-column:1 / -1 }
   #exchangeDialog .kl-ex-step { padding:10px }
+}
+@media(min-width:821px) and (max-width:1100px) {
+  #exchangeDialog .kl-ex-content { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  #exchangeDialog .kl-ex-catalog { grid-row:span 2 }
+  #exchangeDialog .kl-ex-content>section:last-child { grid-column:2 }
 }
 @media(max-width:820px) {
   #exchangeDialog .kl-ex-content { grid-template-columns:minmax(0,1fr); gap:0 }
+  #exchangeDialog .kl-ex-cards { max-height:32dvh }
 }
 </style><script>
 (() => {
@@ -81,36 +93,65 @@ const exchangeLayout = String.raw`<style>
     returnSection.append(returnsTitle, returned);
 
     const productSection = container('section', 'kl-ex-step');
-    const productInput = document.createElement('input');
-    productInput.placeholder = 'Gõ mã, tên hoặc chọn sản phẩm';
-    productInput.autocomplete = 'off';
-    const products = document.createElement('datalist');
-    products.id = 'kl-ex-products';
-    productInput.setAttribute('list', products.id);
-    const options = [...product.options];
-    for (const option of options) products.append(new Option(option.textContent));
+    const catalog = container('section', 'kl-ex-step kl-ex-catalog');
+    const catalogTitle = document.createElement('h3');
+    catalogTitle.textContent = 'Danh mục sản phẩm';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Tìm mã hoặc tên sản phẩm';
+    search.setAttribute('aria-label', 'Tìm sản phẩm đổi');
+    search.value = ex.productQuery ?? '';
+    const cards = container('div', 'kl-ex-cards');
+    const selection = container('p', 'kl-ex-selection');
+    selection.setAttribute('aria-live', 'polite');
+    const options = [...product.options].map(option => ({value:option.value, item:p[Number(option.value)]}));
     const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
     function syncProduct() {
-      const query = normalize(productInput.value.trim());
-      const matches = options.filter(option => {
-        const item = p[Number(option.value)];
-        return [option.textContent, item.code, item.name].some(value => normalize(value) === query);
-      });
-      const match = matches.length === 1 ? matches[0] : null;
+      const match = options.find(option => option.value === ex.selectedProduct);
       product.value = match?.value ?? '';
       addButton.disabled = !match;
+      selection.textContent = match ? match.item.code + ' · ' + match.item.name : 'Chọn sản phẩm từ danh mục';
+      for (const card of cards.querySelectorAll('button')) {
+        card.setAttribute('aria-pressed', String(card.value === product.value));
+      }
     }
-    productInput.value = product.selectedOptions[0]?.textContent ?? '';
-    productInput.addEventListener('input', syncProduct);
-    productInput.addEventListener('change', syncProduct);
-    syncProduct();
+    function renderCards() {
+      const query = normalize(search.value.trim());
+      const matches = options.filter(({item}) => normalize(item.code + ' ' + item.name).includes(query));
+      cards.replaceChildren(...matches.map(({value, item}) => {
+        const card = container('button', 'kl-ex-card');
+        card.type = 'button';
+        card.value = value;
+        const code = document.createElement('small');
+        const name = document.createElement('span');
+        const price = document.createElement('strong');
+        code.textContent = item.code;
+        name.textContent = item.name;
+        price.textContent = fmt(item.price);
+        card.append(code, name, price);
+        card.addEventListener('click', () => {
+          ex.selectedProduct = value;
+          syncProduct();
+          if (matchMedia('(max-width:820px)').matches) size.scrollIntoView({block:'nearest'});
+        });
+        return card;
+      }));
+      if (!matches.length) cards.textContent = 'Không tìm thấy sản phẩm.';
+      syncProduct();
+    }
+    search.addEventListener('input', () => {
+      ex.productQuery = search.value;
+      renderCards();
+    });
+    catalog.append(catalogTitle, search, cards);
+    renderCards();
     product.style.display = 'none';
     const sizeOptions = dialog.querySelector('#exchangeSizes');
     size.autocomplete = 'off';
     size.placeholder = 'Chọn hoặc gõ';
     const fields = container('div', 'kl-ex-fields');
-    fields.append(wrapField(productInput, 'Sản phẩm'), wrapField(size, 'Size'), wrapField(quantity, 'Số lượng'), addButton);
-    productSection.append(productsTitle, fields, product, products);
+    fields.append(selection, wrapField(size, 'Size'), wrapField(quantity, 'Số lượng'), addButton);
+    productSection.append(productsTitle, fields, product);
     if (sizeOptions) productSection.append(sizeOptions);
     for (const row of parts.slice(parts.indexOf(addButton) + 1, parts.indexOf(paymentTitle))) {
       if (row.tagName !== 'P') continue;
@@ -168,7 +209,7 @@ const exchangeLayout = String.raw`<style>
     const goods = document.createElement('div');
     goods.append(returnSection, productSection);
     const content = container('main', 'kl-ex-content');
-    content.append(goods, payment);
+    content.append(catalog, goods, payment);
     dialog.replaceChildren(header, content, actions);
     updateDiscount();
   }
