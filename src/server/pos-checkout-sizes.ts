@@ -16,7 +16,14 @@ const checkoutSizes = String.raw`<style>
     line-height: 1.4;
     margin-top: .25rem;
   }
-  #cart .kl-line-size { display:inline-flex; align-items:center; gap:.4rem; margin-top:.35rem; font-size:.8rem }
+  #cart .kl-line-size {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:.35rem .6rem;
+    margin-top:.45rem;
+    font-size:.8rem;
+  }
   #cart .kl-line-size select { width:auto; min-width:5.25rem; padding:.35rem .45rem }
 </style><script>
 (() => {
