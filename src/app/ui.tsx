@@ -11,6 +11,7 @@ import { loginAction, productAction } from './actions';
 const menu = [
   { url: '/', label: 'Tổng quan', Icon: LayoutDashboard },
   { url: '/pos', label: 'Bán hàng POS', Icon: ReceiptText },
+  { url: '/bao-cao', label: 'Báo cáo tổng', Icon: ChartNoAxesCombined },
   { url: '/hang-ton', label: 'Hàng tồn & đã bán', Icon: Boxes },
   { url: '/chi-phi', label: 'Quản lý chi phí', Icon: Wallet },
   { url: '/san-pham', label: 'Thông tin sản phẩm', Icon: Tag },
@@ -19,10 +20,10 @@ const menu = [
   { url: '/cai-dat', label: 'Cài đặt hệ thống', Icon: Settings },
 ];
 
-export function Navigation({ mobile = false }: { mobile?: boolean }) {
+export function Navigation({ mobile = false, reports = false }: { mobile?: boolean; reports?: boolean }) {
   const pathname = usePathname();
   const links = <nav aria-label={mobile ? 'Điều hướng điện thoại' : 'Điều hướng chính'}>
-    {menu.map(({ url, label, Icon }) => {
+    {menu.filter(({url})=>url!=='/bao-cao'||reports).map(({ url, label, Icon }) => {
       const current = url === '/' ? pathname === url : pathname.startsWith(url);
       return <Link key={url} href={url} aria-current={current ? 'page' : undefined}><Icon size={19} aria-hidden="true"/>{label}</Link>;
     })}

@@ -11,11 +11,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <aside className="sidebar">
       <Link className="brand" href="/"><Image src="/kim-loan-logo.png" width={38} height={38} alt="" unoptimized/>
         <span>THỜI TRANG KIM LOAN<small>KIM LOAN ERP</small></span></Link>
-      <Navigation/>
+      <Navigation reports={user.role==='owner'}/>
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="top-title"><Navigation mobile/></div>
+        <div className="top-title"><Navigation mobile reports={user.role==='owner'}/></div>
         <div className="account"><span className="avatar" aria-hidden="true">{user.display_name.charAt(0)}</span>
           <span><strong>{user.display_name}</strong><small>{user.role === 'owner' ? 'Chủ dự án' : 'Người quản lý'}</small></span>
           <form action={logoutAction}><button className="icon-button" type="submit" aria-label="Đăng xuất" title="Đăng xuất"><LogOut size={19}/></button></form>

@@ -2,6 +2,7 @@
 
 import {Fragment,useEffect,useState} from 'react';
 import {ChevronDown} from 'lucide-react';
+import {rankPosSales,rankedPosSizes} from '../../../lib/pos-rank';
 import {stockApi,fmt,money} from './stock-browser';
 
 type Product={sku:string;name:string};
@@ -12,8 +13,6 @@ const periods={
 };
 type Period=keyof typeof periods;
 const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
-const natural=new Intl.Collator('vi',{numeric:true});
-const unknownSize='Chưa ghi size';
 const displayDate=(day:string)=>day.split('-').reverse().join('/');
 const normalize=(value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').trim();
 
@@ -31,20 +30,6 @@ function dateRange(period:Period){
   }
 }
 
-function rank(data:Report){
-  const products=new Map<string,Product & {quantity:number;sizes:Map<string,number>}>();
-  for(const product of data.products) products.set(product.sku,{...product,quantity:0,sizes:new Map()});
-  for(const row of data.sales){
-    const product=products.get(row.sku)??{sku:row.sku,name:row.name,quantity:0,sizes:new Map<string,number>()};
-    const size=row.size===unknownSize?unknownSize:row.size.toUpperCase();
-    const quantity=row.sold-row.returned;
-    product.quantity+=quantity;
-    product.sizes.set(size,(product.sizes.get(size)??0)+quantity);
-    products.set(row.sku,product);
-  }
-  return [...products.values()].sort((a,b)=>b.quantity-a.quantity||natural.compare(a.sku,b.sku));
-}
-
 export function PosSalesPanel(){
   const [period,setPeriod]=useState<Period>('all');
   const [data,setData]=useState<Report>();
@@ -60,7 +45,7 @@ export function PosSalesPanel(){
     return ()=>{live=false;};
   },[period]);
   const keyword=normalize(product);
-  const ranking=data?rank(data):[];
+  const ranking=data?rankPosSales(data):[];
   const exact=keyword?ranking.find(row=>normalize(row.sku)===keyword):undefined;
   const rows=exact?[exact]:ranking.filter(row=>normalize(row.sku).includes(keyword)||normalize(row.name).includes(keyword));
   const range=dateRange(period);
@@ -86,7 +71,7 @@ export function PosSalesPanel(){
         <tbody>{rows.map((row,index)=>{
           const open=expanded===row.sku;
           const detailId='pos-sizes-'+index;
-          const sizes=[...row.sizes].sort(([a,n],[b,m])=>Number(a===unknownSize)-Number(b===unknownSize)||m-n||natural.compare(a,b));
+          const sizes=rankedPosSizes(row.sizes);
           return <Fragment key={row.sku}>
             <tr><td>{index+1}</td><td><button className="pos-sales-code" type="button" aria-expanded={open} aria-controls={open?detailId:undefined} onClick={()=>setExpanded(open?undefined:row.sku)}>
               <ChevronDown size={16} aria-hidden="true"/><strong>{row.sku}</strong><span>{row.name}</span>

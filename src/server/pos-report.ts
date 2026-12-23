@@ -9,7 +9,7 @@ const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh
 
 type Sale = { day: string; sku: string; name: string; size: string; sold: number; returned: number };
 
-export async function posReport(from = firstPosDay, to = dayFormat.format(new Date())) {
+export async function posReport(from = firstPosDay, to = dayFormat.format(new Date()), includeMetrics = false) {
   let payload: Record<string, unknown>;
   try { payload = record(await readPosState()); }
   catch { throw new StockError('Chưa kết nối được POS. Hãy thử lại.', 502); }
@@ -18,6 +18,7 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
   const sales = new Map<string, Sale>();
   const identities = new Set<string>();
   const incomplete = new Set<string>();
+  let orders = 0, units = 0, orderRevenue = 0n, cost = 0n, missingCost = false;
   for (const value of payload.h) {
     const bill = record(value);
     check(typeof bill.date === 'string' && Number.isFinite(Date.parse(bill.date)), 'Có hóa đơn POS thiếu ngày hợp lệ.', 502);
@@ -34,11 +35,13 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
     check(Number.isSafeInteger(total), 'Tổng doanh thu POS vượt giới hạn.', 502);
     daily.set(day, total);
     if (canceled) continue;
+    if(includeMetrics&&!bill.exchangeFrom){orders++;orderRevenue+=BigInt(net);}
     const groups = bill.exchangeFrom
       ? [[bill.exchangeNew, 'sold'], [bill.exchangeReturned, 'returned']] as const
       : [[bill.items, 'sold']] as const;
     if ((!bill.exchangeFrom && bill.exchange) || groups.some(([items]) => !Array.isArray(items) || !items.length)) {
       incomplete.add(day);
+      if(includeMetrics)missingCost=true;
       continue;
     }
     const valid = groups.every(([items]) => (items as unknown[]).every(item => {
@@ -47,10 +50,17 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
       return typeof row.code === 'string' && row.code.trim() && typeof row.qty === 'number'
         && Number.isSafeInteger(row.qty) && row.qty > 0;
     }));
-    if (!valid) { incomplete.add(day); continue; }
+    if (!valid) { incomplete.add(day); if(includeMetrics)missingCost=true; continue; }
     for (const [items, direction] of groups) {
       for (const value of items as unknown[]) {
         const item = record(value);
+        if(includeMetrics){
+          const qty=Number(item.qty);
+          const price=Number(item.cost);
+          if(!bill.exchangeFrom)units+=qty;
+          if(!Number.isSafeInteger(price)||price<=0)missingCost=true;
+          else cost+=BigInt(price)*BigInt(qty)*(direction==='returned'?-1n:1n);
+        }
         const sku = String(item.code).trim().toUpperCase();
         const name = typeof item.name === 'string' ? item.name : sku;
         const size = typeof item.size === 'string' && item.size.trim() && item.size.trim() !== 'Không chọn' ? item.size.trim() : 'Chưa ghi size';
@@ -63,7 +73,8 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
   }
   return {daily:[...daily].sort(([a],[b])=>a.localeCompare(b)),
     sales:[...sales.values()].sort((a,b)=>b.day.localeCompare(a.day)||a.sku.localeCompare(b.sku,'vi',{numeric:true})||a.size.localeCompare(b.size,'vi',{numeric:true})),
-    incomplete:[...incomplete].sort()};
+    incomplete:[...incomplete].sort(),
+    metrics:{orders,units,orderRevenue,cost:missingCost?null:cost}};
 }
 
 export async function syncPosRevenue(actor:Account) {

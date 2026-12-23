@@ -217,3 +217,5 @@
 - Xếp hạng hàng bán thực tế qua POS theo mã, mở chi tiết size và gom các kỳ vào một bộ lọc thời gian.
 
 - Sắp xếp thanh điều hướng POS theo thứ tự Bán hàng, Khách hàng, Cài đặt in, Sản phẩm, Lịch sử & doanh thu, Tổng quan.
+
+- Thêm Báo cáo tổng cho chủ dự án, gồm doanh thu POS, hiệu quả bán hàng, xếp hạng và chi tiết size theo thời gian, cùng báo cáo lợi nhuận theo đợt kiểm kê.

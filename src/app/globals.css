@@ -150,6 +150,19 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .pos-sales-sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .pos-sales-sizes > div { display: flex; gap: 8px; padding: 6px 10px; border-radius: 6px; background: white; }
 .pos-sales-sizes dd { margin: 0; font-weight: 700; }
+.total-report { display: grid; gap: 16px; }
+.report-toolbar { justify-content: flex-start; }
+.report-toolbar label { min-width: min(100%, 10rem); }
+.report-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 145px),1fr)); gap: 10px; margin: 12px 0; }
+.report-metrics > div { min-width: 0; padding: 12px; border-radius: 8px; background: var(--surface); }
+.report-metrics > div:first-child { background: #e5f1e8; }
+.report-metrics dd { margin: 6px 0 0; color: #145638; font-size: 1.25rem; font-weight: 750; overflow-wrap: anywhere; }
+.report-top-sales li, .report-sku summary { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.report-top-sales span, .report-sku summary span { float: right; margin-left: 8px; font-weight: 700; }
+.report-disclosure summary { cursor: pointer; }
+.report-disclosure > summary { padding-block: 8px; color: #145638; font-weight: 700; }
+.report-sku .pos-sales-sizes { padding-block: 8px; }
+.report-sku .pos-sales-sizes > div { background: var(--surface); }
 @media (max-width: 480px) {
   .pos-sales-ranking :is(th,td) { padding-inline: 6px; }
   .pos-sales-ranking :is(th,td):first-child { width: 2.25rem; }
