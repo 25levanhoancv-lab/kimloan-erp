@@ -157,6 +157,10 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .report-metrics > div { min-width: 0; padding: 12px; border-radius: 8px; background: var(--surface); }
 .report-metrics > div:first-child { background: #e5f1e8; }
 .report-metrics dd { margin: 6px 0 0; color: #145638; font-size: 1.25rem; font-weight: 750; overflow-wrap: anywhere; }
+.report-inventory-groups { display: grid; gap: 12px; margin-top: 16px; }
+.report-inventory-groups h3 { margin: 0; }
+.report-inventory-groups .report-metrics { margin: 8px 0; }
+.report-inventory-groups p { margin: 6px 0 0; }
 .report-top-sales li, .report-sku summary { padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .report-top-sales span, .report-sku summary span { float: right; margin-left: 8px; font-weight: 700; }
 .report-disclosure summary { cursor: pointer; }

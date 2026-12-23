@@ -95,14 +95,35 @@ export default async function Reports({searchParams}:{searchParams:Promise<{peri
           {inventory.options.map(option=><option key={option.id} value={option.id.slice(6)}>{option.title}</option>)}
         </select></label>
         <button type="submit" className="button secondary">Xem đợt kiểm kê</button>
-      </form><Metrics entries={[
-        ['Doanh thu thực tế',currency(inventory.revenue)],
-        ['Lợi nhuận gộp thực tế',currency(inventory.actual)],
-        ['Lợi nhuận gộp lý thuyết',currency(inventory.gross)],
-        ['Tỷ lệ chênh lệch lợi nhuận',ratio(inventory.ratios.grossLoss)],
-        ['Số tiền lợi nhuận chênh lệch',currency(inventory.gap)],
-      ]}/>
-      <p className="muted">Tỷ lệ chênh lệch = (lợi nhuận gộp lý thuyết − lợi nhuận gộp thực tế) ÷ lợi nhuận gộp lý thuyết.</p></>:
+      </form>
+      <div className="report-inventory-groups">
+        <section>
+          <h3>Lý thuyết</h3>
+          <Metrics entries={[
+            ['Doanh thu',currency(inventory.sale)],
+            ['Giá vốn phải trả',currency(inventory.cost)],
+            ['Lợi nhuận gộp',currency(inventory.gross)],
+            ['Biên lãi gộp',ratio(inventory.ratios.theoretical)],
+          ]}/>
+        </section>
+        <section>
+          <h3>Thực tế</h3>
+          <Metrics entries={[
+            ['Doanh thu',currency(inventory.revenue)],
+            ['Giá vốn phải trả',currency(inventory.cost)],
+            ['Lợi nhuận gộp',currency(inventory.actual)],
+            ['Biên lãi gộp',ratio(inventory.ratios.actualMargin)],
+          ]}/>
+        </section>
+        <section>
+          <h3>Chênh lệch</h3>
+          <Metrics entries={[
+            ['Số tiền chênh lệch',currency(inventory.gap)],
+            ['Tỷ lệ so với lãi gộp lý thuyết',ratio(inventory.ratios.grossLoss)],
+          ]}/>
+          <p className="muted">Chênh lệch lãi gộp giữa lý thuyết và thực tế, gồm mất hàng, khuyến mãi và đổi trả nếu có.</p>
+        </section>
+      </div></>:
       <p>Chưa có kỳ kiểm kê đã chốt.</p>}
     </section>
   </div>;
