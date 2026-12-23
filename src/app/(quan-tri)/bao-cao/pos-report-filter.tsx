@@ -3,11 +3,12 @@
 import {useState} from 'react';
 import {posPeriods} from '../../../lib/pos-date-scope';
 
-export function PosReportFilter({period,from,to,inventory}:{
-  period:keyof typeof posPeriods;from?:string;to:string;inventory?:string;
+export function PosReportFilter({period,from,to,inventory,preserve}:{
+  period:keyof typeof posPeriods;from?:string;to:string;inventory?:string;preserve:Record<string,string|undefined>;
 }){
   const [mode,setMode]=useState(period);
   return <form className="stock-toolbar report-toolbar" action="/bao-cao" method="get">
+    {Object.entries(preserve).map(([key,value])=>value&&<input key={key} type="hidden" name={key} value={value}/>)}
     {inventory&&<input type="hidden" name="ky" value={inventory}/>}
     <label>Khoảng thời gian POS
       <select name="period" value={mode} onChange={event=>setMode(event.target.value as typeof mode)}>

@@ -5,6 +5,7 @@ import { transaction,type Access } from './stock-ledger';
 import { salesReport } from './sales-report';
 import { check,moment } from './stock-input';
 import { confirmedRevenue } from './revenue-report';
+import { includesInventoryDay } from '../lib/business-performance';
 
 type Scope={period?:string;from?:string;to?:string;latest?:boolean};
 const date=(x:string)=>moment(x+'T00:00').slice(0,10);
@@ -81,4 +82,45 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
 
 export async function profitReport(from?:string,to?:string,period?:string,latest=false) {
   return transaction(client=>computeProfit(client,{from,to,period,latest}));
+}
+
+export function businessPerformance(scope:{from?:string;to:string;period?:string}) {
+  return transaction(async client=>{
+    const {items,periods}=await salesReport(client,allAccess,new URLSearchParams(),true);
+    const inventory=items.filter(row=>row.source==='inventory'&&!row.canceled);
+    const selected=scope.period?inventory.find(row=>row.id==='count:'+scope.period):undefined;
+    check(!scope.period||selected,'Không tìm thấy kỳ kiểm kê.',404);
+    const to=selected?selected.endsOn:scope.to;
+    let from=selected?selected.startsOn:scope.from??null;
+    if(selected&&from&&to){
+      const previous=inventory.filter(row=>row.endsOn&&row.endsOn<to).map(row=>row.endsOn!).sort().at(-1);
+      if(previous){
+        const next=new Date(Date.parse(previous+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+        if(next>from)from=next;
+      }
+    }
+    const dated=!selected||Boolean(from&&to&&from<=to);
+    const cumulative=!scope.period&&!scope.from;
+    const rows=selected?[selected]:inventory.filter(row=>includesInventoryDay(row.endsOn,from,scope.to));
+    const confirmed=await confirmedRevenue(client);
+    const revenues=rows.map(row=>{
+      const entry=confirmed.find(value=>value.ref===row.id.slice(6));
+      return entry?.resolution==='daily'?entry.daily:entry?.amount??null;
+    });
+    const revenue=sum(revenues);
+    const cost=sum(rows.map(row=>row.cost));
+    const expenses=(await client.query<{kind:string;total:string}>(`
+      SELECT kind,sum(amount)::text AS total FROM finance_entries
+      WHERE voided_at IS NULL AND kind IN ('investment','operating')
+        AND CASE
+          WHEN entry_date IS NULL THEN $3 OR ($4 AND kind='investment' AND source_ref LIKE 'TL-DTBD-%')
+          ELSE $5 AND ($1::date IS NULL OR entry_date >= $1) AND entry_date <= $2::date
+        END GROUP BY kind`,
+      [from,to,cumulative,selected?.id===initialExpensePeriod,dated])).rows;
+    const investment=expenses.find(row=>row.kind==='investment')?.total??null;
+    const operating=expenses.find(row=>row.kind==='operating')?.total??null;
+    const total=sum(expenses.map(row=>row.total));
+    const formula=profitFormula({sale:null,revenue,cost,expenses:dated?total??'0':null});
+    return {...formula,investment,operating,total,periods,count:rows.length,from,to,dated};
+  });
 }

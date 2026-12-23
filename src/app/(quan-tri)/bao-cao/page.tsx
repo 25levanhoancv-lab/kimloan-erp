@@ -1,7 +1,7 @@
 import {forbidden,notFound} from 'next/navigation';
 import {requireUser} from '../../../server/auth';
 import {firstPosDay,posReport} from '../../../server/pos-report';
-import {profitReport} from '../../../server/profit-report';
+import {businessPerformance,profitReport} from '../../../server/profit-report';
 import {readAccess,transaction} from '../../../server/stock-ledger';
 import {StockError} from '../../../server/stock-input';
 import {percent} from '../../../lib/profit-formula';
@@ -9,6 +9,8 @@ import {posDateScope} from '../../../lib/pos-date-scope';
 import {posSkuOrder,rankPosSales,rankedPosSizes} from '../../../lib/pos-rank';
 import {money} from '../../format';
 import {PosReportFilter} from './pos-report-filter';
+import {PerformanceFilter} from './performance-filter';
+import {performanceScope} from '../../../lib/business-performance';
 
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currency=(value:string|null)=>value===null?'Chưa xác định':money(value);
@@ -20,14 +22,19 @@ function Metrics({entries}:{entries:[string,string][]}){
   return <dl className="report-metrics">{entries.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-export default async function Reports({searchParams}:{searchParams:Promise<{period?:string;tu?:string;den?:string;ky?:string}>}){
+export default async function Reports({searchParams}:{searchParams:Promise<{
+  period?:string;tu?:string;den?:string;ky?:string;hq?:string;hqKy?:string;hqMoc?:string;hqTu?:string;hqDen?:string;
+}>}){
   const user=await requireUser();
   if(user.role!=='owner')forbidden();
   const access=await transaction(client=>readAccess(client,user));
   if(!access('profit')||!access('cost')||!access('purchase')||!access('revenueRead')||!access('expenseRead'))forbidden();
-  const {period,tu,den,ky}=await searchParams;
+  const params=await searchParams;
+  const {period,tu,den,ky,hq,hqKy,hqMoc,hqTu,hqDen}=params;
+  const performanceParams={hq,hqKy,hqMoc,hqTu,hqDen};
+  const performanceRange=performanceScope(performanceParams);
   const scope=posDateScope(period,tu,den);
-  const [pos,inventory,products]=await Promise.all([
+  const [pos,inventory,products,performance]=await Promise.all([
     scope.invalid?null:posReport(scope.from,scope.to,true).catch(error=>{
       if(error instanceof StockError)return null;
       throw error;
@@ -37,6 +44,10 @@ export default async function Reports({searchParams}:{searchParams:Promise<{peri
       throw error;
     }),
     transaction(async client=>(await client.query<{sku:string;name:string}>('SELECT sku,name FROM products')).rows),
+    performanceRange.invalid?null:businessPerformance(performanceRange).catch(error=>{
+      if(error instanceof StockError&&error.status===404)return null;
+      throw error;
+    }),
   ]);
   const net=pos?.daily.length?pos.daily.reduce((sum,[,amount])=>sum+BigInt(amount),0n):null;
   const cost=net!==null?pos?.metrics.cost??null:null;
@@ -50,7 +61,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{peri
     <div className="page-title"><h1>Báo cáo tổng</h1></div>
     <section className="panel">
       <h2>Báo cáo bán hàng POS</h2>
-      <PosReportFilter key={JSON.stringify(scope)} period={scope.period} from={scope.from} to={scope.to} inventory={inventory.period}/>
+      <PosReportFilter key={JSON.stringify(scope)} period={scope.period} from={scope.from} to={scope.to} inventory={inventory.period} preserve={performanceParams}/>
       {scope.invalid?<p className="notice error" role="alert">Hãy chọn khoảng ngày hợp lệ.</p>:
         <p className="muted">{displayDate(reportFrom)} – {displayDate(scope.to)} · Giờ Việt Nam</p>}
       {!scope.invalid&&!pos&&<p className="notice error" role="alert">Chưa tải được số liệu POS. Hãy thử lại.</p>}
@@ -89,6 +100,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{peri
     <section className="panel" id="kiem-ke">
       <h2>Báo cáo sau kiểm kê</h2>
       {inventory.period?<><form className="stock-toolbar report-toolbar" action="/bao-cao#kiem-ke" method="get">
+        {Object.entries(performanceParams).map(([key,value])=>value&&<input key={key} type="hidden" name={key} value={value}/>)}
         <input type="hidden" name="period" value={scope.period}/>
         {scope.period==='custom'&&<><input type="hidden" name="tu" value={scope.from}/><input type="hidden" name="den" value={scope.to}/></>}
         <label>Đợt kiểm kê<select name="ky" defaultValue={inventory.period}>
@@ -125,6 +137,26 @@ export default async function Reports({searchParams}:{searchParams:Promise<{peri
         </section>
       </div></>:
       <p>Chưa có kỳ kiểm kê đã chốt.</p>}
+    </section>
+    <section className="panel" id="hieu-qua">
+      <h2>Hiệu quả kinh doanh</h2>
+      <PerformanceFilter key={JSON.stringify(performanceRange)} scope={performanceRange} periods={inventory.options} preserve={{period,tu,den,ky:inventory.period}}/>
+      {!performance?<p className="notice error" role="alert">Hãy chọn khoảng thời gian hoặc đợt kiểm kê hợp lệ.</p>:<>
+        <p className="muted">
+          {performance.from&&performance.to?displayDate(performance.from)+' – '+displayDate(performance.to):
+            performance.to?'Lũy kế đến '+displayDate(performance.to):'Chưa xác định ngày kiểm kê'} · {performance.count} đợt kiểm kê
+        </p>
+        <Metrics entries={[
+          ['Lợi nhuận ròng sau chi phí đã ghi',currency(performance.net)],
+          ['Doanh thu đã chốt',currency(performance.revenue)],
+          ['Lãi gộp thực tế',currency(performance.actual)],
+          ['Tổng chi phí đã ghi',performance.total===null&&performance.dated?'Chưa ghi chi phí':currency(performance.total)],
+          ['Chi phí đầu tư',currency(performance.investment)],
+          ['Chi phí hoạt động',currency(performance.operating)],
+        ]}/>
+        <p className="muted">Lãi gộp tính theo các đợt đã chốt trong phạm vi. Chi phí tính cho toàn bộ khoảng lọc, kể cả thời gian chưa kiểm kê.</p>
+        {performance.net===null&&<p className="notice">Chưa đủ doanh thu đã chốt, giá vốn hoặc mốc thời gian để tính lợi nhuận ròng.</p>}
+      </>}
     </section>
   </div>;
 }

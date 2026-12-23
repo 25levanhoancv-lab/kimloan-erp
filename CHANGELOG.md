@@ -221,3 +221,5 @@
 - Thêm Báo cáo tổng cho chủ dự án, gồm doanh thu POS, hiệu quả bán hàng, xếp hạng và chi tiết size theo thời gian, cùng báo cáo lợi nhuận theo đợt kiểm kê.
 
 - Nhóm báo cáo sau kiểm kê theo Lý thuyết, Thực tế và Chênh lệch, dùng nhãn ngắn và giữ công thức hiện hành.
+
+- Báo cáo tổng có mục Hiệu quả kinh doanh, lấy lãi gộp theo ngày kiểm kê và trừ toàn bộ chi phí đã ghi trong phạm vi lọc.
