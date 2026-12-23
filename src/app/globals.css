@@ -262,6 +262,7 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 }
 
 .inventory-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-block:1rem; }
+@media(min-width:1100px) { #ton-kho .inventory-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 .inventory-metrics .dashboard-card { min-width:0; overflow-wrap:anywhere; }
 .inventory-metrics .dashboard-card h2 { font-size:.94rem; }
 .inventory-metrics .dashboard-card strong { font-variant-numeric:tabular-nums; }

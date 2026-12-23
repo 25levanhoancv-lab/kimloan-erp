@@ -229,3 +229,5 @@
 - Đưa Báo cáo tổng lên đầu thanh điều hướng chính và bỏ liên kết Tổng quan khỏi danh sách.
 
 - Bỏ mục Tính lợi nhuận khỏi thanh điều hướng chính của ERP.
+
+- Báo cáo tổng có mục Quản lý tồn kho, dùng chung chỉ số số lượng, giá trị theo giá nhập và giá bán, cùng lãi gộp tiềm năng với phân hệ kho.

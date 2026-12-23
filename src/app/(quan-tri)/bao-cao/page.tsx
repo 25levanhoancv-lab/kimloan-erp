@@ -3,6 +3,7 @@ import {requireUser} from '../../../server/auth';
 import {firstPosDay,posReport} from '../../../server/pos-report';
 import {businessPerformance,profitReport} from '../../../server/profit-report';
 import {readAccess,transaction} from '../../../server/stock-ledger';
+import {inventory as readInventory} from '../../../server/stock-read';
 import {StockError} from '../../../server/stock-input';
 import {percent} from '../../../lib/profit-formula';
 import {posDateScope} from '../../../lib/pos-date-scope';
@@ -11,6 +12,7 @@ import {money} from '../../format';
 import {PosReportFilter} from './pos-report-filter';
 import {PerformanceFilter} from './performance-filter';
 import {performanceScope} from '../../../lib/business-performance';
+import {InventoryMetrics} from '../inventory-metrics';
 
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currency=(value:string|null)=>value===null?'Chưa xác định':money(value);
@@ -34,7 +36,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
   const performanceParams={hq,hqKy,hqMoc,hqTu,hqDen};
   const performanceRange=performanceScope(performanceParams);
   const scope=posDateScope(period,tu,den);
-  const [pos,inventory,products,performance]=await Promise.all([
+  const [pos,inventory,products,performance,stock]=await Promise.all([
     scope.invalid?null:posReport(scope.from,scope.to,true).catch(error=>{
       if(error instanceof StockError)return null;
       throw error;
@@ -48,6 +50,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
       if(error instanceof StockError&&error.status===404)return null;
       throw error;
     }),
+    transaction(client=>readInventory(client,access,'',1,false,true)),
   ]);
   const net=pos?.daily.length?pos.daily.reduce((sum,[,amount])=>sum+BigInt(amount),0n):null;
   const cost=net!==null?pos?.metrics.cost??null:null;
@@ -137,6 +140,12 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
         </section>
       </div></>:
       <p>Chưa có kỳ kiểm kê đã chốt.</p>}
+    </section>
+    <section className="panel" id="ton-kho">
+      <h2>Quản lý tồn kho</h2>
+      <h3>Tồn kho hiện tại</h3>
+      <p className="muted">Số liệu tồn sổ sách theo các biến động đã ghi nhận đến hiện tại.</p>
+      <InventoryMetrics inventory={stock} currentOnly/>
     </section>
     <section className="panel" id="hieu-qua">
       <h2>Hiệu quả kinh doanh</h2>

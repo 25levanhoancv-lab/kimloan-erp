@@ -2,7 +2,11 @@ import {stockTotal} from '../../lib/stock-total';
 import {money} from '../format';
 import type {Inventory} from './hang-ton/stock-browser';
 
-export function InventoryMetrics({inventory,compact=false}:{inventory:Pick<Inventory,'summary'|'total'|'valuationVisible'|'retailVisible'|'pendingReceipts'>;compact?:boolean}) {
+export function InventoryMetrics({inventory,compact=false,currentOnly=false}:{
+  inventory:Pick<Inventory,'summary'|'total'|'valuationVisible'|'retailVisible'|'pendingReceipts'>;
+  compact?:boolean;
+  currentOnly?:boolean;
+}) {
   const {summary}=inventory;
   const total=stockTotal(summary,inventory.total);
   const quantity=(value:string|null)=>value===null?'Chưa xác định':BigInt(value).toLocaleString('vi-VN');
@@ -10,16 +14,20 @@ export function InventoryMetrics({inventory,compact=false}:{inventory:Pick<Inven
   const missing=(codes:string[])=>codes.length>0
     ?'Tổng phần đã xác định · '+codes.length+' mã còn thiếu dữ liệu'+(codes.length<=5?' ('+codes.join(', ')+')':'')+'.'
     :undefined;
-  const metrics=[
-    {label:'Tổng số lượng nhập',value:quantity(summary.received)},
-    {label:'Tổng số lượng đã bán',value:quantity(summary.sold)},
-    {label:'Số lượng tồn kho',value:quantity(total.quantity),note:total.warning},
+  const balance={label:'Số lượng tồn kho',value:quantity(total.quantity),note:total.warning};
+  const metrics:{label:string;value:string;note?:string|null;tone?:string}[]=[
+    ...(currentOnly?[]:[
+      {label:'Tổng số lượng nhập',value:quantity(summary.received)},
+      {label:'Tổng số lượng đã bán',value:quantity(summary.sold)},
+      balance,
+    ]),
     ...(inventory.valuationVisible?[{label:'Giá trị hàng tồn theo giá nhập',value:amount(summary.inventoryValue),note:missing(summary.unknownPurchaseSkus)}]:[]),
     ...(inventory.retailVisible?[
       {label:'Giá trị hàng tồn theo giá bán',value:amount(summary.retailValue),note:missing(summary.unknownRetailSkus),tone:'stock-metric-positive'},
       {label:'Lợi nhuận gộp tiềm năng từ hàng tồn',value:amount(summary.potentialGross),note:missing(summary.unknownGrossSkus),
         tone:summary.potentialGross===null?undefined:BigInt(summary.potentialGross)<0n?'stock-metric-negative':'stock-metric-positive'},
     ]:[]),
+    ...(currentOnly?[balance]:[]),
   ];
   const incomplete=[...new Set([...summary.unknownSkus,
     ...(inventory.valuationVisible?summary.unknownPurchaseSkus:[]),...(inventory.retailVisible?summary.unknownRetailSkus:[])])];
