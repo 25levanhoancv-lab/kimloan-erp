@@ -113,6 +113,10 @@ export async function GET(request: Request) {
       check(/^\d{4}-\d\d-\d\d$/.test(from)&&(!to||(/^\d{4}-\d\d-\d\d$/.test(to)&&to>=from)),'Khoảng ngày không hợp lệ.');
       const {sales,incomplete,daily}=await posReport(from,to);
       const netRevenue=daily.length?String(daily.reduce((total,[,amount])=>total+BigInt(amount),0n)):null;
+      if(query.get('catalog')==='1'){
+        const products=await transaction(async client=>(await client.query('SELECT sku,name FROM products')).rows);
+        return json({sales,incomplete,netRevenue,products});
+      }
       return json({sales,incomplete,netRevenue});
     }
     return await transaction(async client => {

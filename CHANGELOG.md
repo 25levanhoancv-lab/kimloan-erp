@@ -213,3 +213,5 @@
 - POS cho xác nhận hoàn tất từ hóa đơn đổi hàng xem trước và hiển thị thông báo đã lưu kèm mã phiếu sau khi máy chủ xác nhận.
 
 - Gom bộ lọc thời gian Tổng quan POS và bổ sung Tháng này, Tháng trước theo ngày Việt Nam.
+
+- Xếp hạng hàng bán thực tế qua POS theo mã, mở chi tiết size và gom các kỳ vào một bộ lọc thời gian.
