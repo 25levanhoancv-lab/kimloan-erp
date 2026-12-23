@@ -5,13 +5,12 @@ import {Maximize,Minimize,Scale,X} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useActionState, useState, useRef, useEffect } from 'react';
-import { LayoutDashboard, Boxes, Wallet, Tag, ChartNoAxesCombined, ReceiptText, Settings, Menu } from 'lucide-react';
+import { Boxes, Wallet, Tag, ChartNoAxesCombined, ReceiptText, Settings, Menu } from 'lucide-react';
 import { loginAction, productAction } from './actions';
 
 const menu = [
-  { url: '/', label: 'Tổng quan', Icon: LayoutDashboard },
-  { url: '/pos', label: 'Bán hàng POS', Icon: ReceiptText },
   { url: '/bao-cao', label: 'Báo cáo tổng', Icon: ChartNoAxesCombined },
+  { url: '/pos', label: 'Bán hàng POS', Icon: ReceiptText },
   { url: '/hang-ton', label: 'Hàng tồn & đã bán', Icon: Boxes },
   { url: '/chi-phi', label: 'Quản lý chi phí', Icon: Wallet },
   { url: '/san-pham', label: 'Thông tin sản phẩm', Icon: Tag },
@@ -24,7 +23,7 @@ export function Navigation({ mobile = false, reports = false }: { mobile?: boole
   const pathname = usePathname();
   const links = <nav aria-label={mobile ? 'Điều hướng điện thoại' : 'Điều hướng chính'}>
     {menu.filter(({url})=>url!=='/bao-cao'||reports).map(({ url, label, Icon }) => {
-      const current = url === '/' ? pathname === url : pathname.startsWith(url);
+      const current = pathname.startsWith(url);
       return <Link key={url} href={url} aria-current={current ? 'page' : undefined}><Icon size={19} aria-hidden="true"/>{label}</Link>;
     })}
   </nav>;
