@@ -1,6 +1,14 @@
 import 'server-only';
 
 const overviewLayout = String.raw`<style>
+#overview .kl-time-filter { position:relative; display:inline-block }
+#overview .kl-time-filter summary { cursor:pointer; list-style:none; padding:10px 12px; border:1px solid #d1e2d8; border-radius:8px; color:#145638; font-weight:650 }
+#overview .kl-time-filter summary::-webkit-details-marker { display:none }
+#overview .kl-time-filter summary::after { content:' ▾' }
+#overview .kl-time-options { position:absolute; z-index:4; display:grid; gap:4px; min-width:190px; padding:6px; background:white; border:1px solid #d1e2d8; border-radius:8px; box-shadow:0 6px 16px #19372a22 }
+#overview .kl-time-options button { text-align:left }
+#overview .kl-time-options button[aria-pressed="true"] { background:#e5f1e8; color:#145638 }
+#overview .kl-time-date { display:grid; gap:4px; padding:4px }
 #overview .kl-overview-kpis { display:flex; flex-direction:column; gap:12px }
 #overview .kl-kpi-row { display:grid; grid-template-columns:repeat(var(--kl-cols),minmax(0,1fr)); gap:12px }
 #overview .kl-kpi-row .stat { min-width:0; background:#f2f7f3; color:#183425; overflow-wrap:anywhere }
@@ -29,6 +37,72 @@ const overviewLayout = String.raw`<style>
 (() => {
   if (typeof renderOps !== 'function') return;
   const original = renderOps;
+  const date = document.getElementById('reportDay');
+  const filter = document.createElement('details');
+  const filterLabel = document.createElement('summary');
+  const options = document.createElement('div');
+  const modes = [
+    ['today','Hôm nay'], ['yesterday','Hôm qua'], ['month','Tháng này'],
+    ['previousMonth','Tháng trước'], ['all','Tất cả'],
+  ];
+  function monthKey(mode, today = dayVN(new Date())) {
+    const [year, month] = today.split('-').map(Number);
+    return new Date(Date.UTC(year, month - (mode === 'month' ? 1 : 2), 1)).toISOString().slice(0,7);
+  }
+  window.klPosOverviewFilter = day => {
+    if (reportMode !== 'month' && reportMode !== 'previousMonth') return bill => !day || dayVN(bill.date) === day;
+    const today = dayVN(new Date());
+    const month = monthKey(reportMode, today);
+    return bill => {
+      const billDay = dayVN(bill.date);
+      return billDay.startsWith(month) && billDay <= today;
+    };
+  };
+  function closeFilter() {
+    filter.open = false;
+    filterLabel.focus();
+  }
+  function setupFilter() {
+    const originalControls = date?.parentElement;
+    if (!originalControls || typeof setReportDay !== 'function' || !supportsMonthFilter) return;
+    filter.className = 'kl-time-filter';
+    options.className = 'kl-time-options';
+    for (const [mode,label] of modes) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.mode = mode;
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        if (mode === 'month' || mode === 'previousMonth') date.value = '';
+        setReportDay(mode);
+        closeFilter();
+      });
+      options.append(button);
+    }
+    const custom = document.createElement('label');
+    custom.className = 'kl-time-date';
+    custom.append('Chọn ngày', date);
+    date.addEventListener('change', closeFilter);
+    options.append(custom);
+    filter.append(filterLabel, options);
+    originalControls.replaceWith(filter);
+    document.addEventListener('click', event => {
+      if (filter.open && !filter.contains(event.target)) filter.open = false;
+    });
+    filter.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && filter.open) closeFilter();
+    });
+  }
+  function updateFilter() {
+    if (!filter.isConnected) return;
+    const label = modes.find(([mode]) => mode === reportMode)?.[1];
+    filterLabel.textContent = 'Lọc thời gian · ' + (label ?? (date.value ? date.value.split('-').reverse().join('/') : 'Tất cả'));
+    for (const button of options.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === reportMode));
+    if (reportMode === 'month' || reportMode === 'previousMonth') {
+      const heading = document.querySelector('#reportStats > p:first-child > b');
+      if (heading) heading.textContent = label + ' · ' + monthKey(reportMode).split('-').reverse().join('/');
+    }
+  }
   const hiddenLabel = 'Sản phẩm bán ròng';
   const groups = [
     ['primary', ['Doanh thu thuần']],
@@ -111,12 +185,19 @@ const overviewLayout = String.raw`<style>
   renderOps = function() {
     original.apply(this, arguments);
     arrange();
+    updateFilter();
   };
+  const supportsMonthFilter = original.toString().includes('window.klPosOverviewFilter');
+  setupFilter();
   arrange();
+  updateFilter();
 })();
 </script>`;
 
 export function addPosOverviewLayout(html:string) {
+  const dailyFilter = "function renderOps(){refreshDay();let day=$('reportDay').value,bills=h.filter(b=>!day||dayVN(b.date)===day)";
+  html = html.replace(dailyFilter, dailyFilter.replace('b=>!day||dayVN(b.date)===day',
+    "typeof window.klPosOverviewFilter==='function'?window.klPosOverviewFilter(day):b=>!day||dayVN(b.date)===day"));
   return /<\/body\s*>/i.test(html)
     ? html.replace(/<\/body\s*>/i, () => overviewLayout + '</body>')
     : html + overviewLayout;
