@@ -14,7 +14,6 @@ const menu = [
   { url: '/hang-ton', label: 'Hàng tồn & đã bán', Icon: Boxes },
   { url: '/chi-phi', label: 'Quản lý chi phí', Icon: Wallet },
   { url: '/san-pham', label: 'Thông tin sản phẩm', Icon: Tag },
-  { url: '/loi-nhuan', label: 'Tính lợi nhuận', Icon: ChartNoAxesCombined },
   { url: '/doanh-thu', label: 'Doanh thu hằng ngày', Icon: ReceiptText },
   { url: '/cai-dat', label: 'Cài đặt hệ thống', Icon: Settings },
 ];

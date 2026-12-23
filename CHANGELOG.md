@@ -227,3 +227,5 @@
 - Hiệu quả kinh doanh hiển thị giá vốn phải trả, làm nổi bật lợi nhuận ròng và tách kết quả bán hàng khỏi nhóm chi phí.
 
 - Đưa Báo cáo tổng lên đầu thanh điều hướng chính và bỏ liên kết Tổng quan khỏi danh sách.
+
+- Bỏ mục Tính lợi nhuận khỏi thanh điều hướng chính của ERP.
