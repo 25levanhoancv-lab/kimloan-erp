@@ -17,7 +17,6 @@ import {InventoryMetrics} from '../inventory-metrics';
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currency=(value:string|null)=>value===null?'Chưa xác định':money(value);
 const ratio=(value:number|null)=>value===null?'Chưa xác định':number.format(value)+'%';
-const points=(value:number|null)=>value===null?'Chưa xác định':number.format(value)+' điểm %';
 const displayDate=(value:string)=>value.split('-').reverse().join('/');
 const average=(total:bigint,count:number)=>count?String(BigInt(Math.round(Number(total)/count))):null;
 
@@ -135,9 +134,9 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
           <h3>Chênh lệch</h3>
           <Metrics entries={[
             ['Số tiền chênh lệch',currency(inventory.gap)],
-            ['Chênh lệch biên lãi gộp',points(marginGap(inventory.ratios.theoretical,inventory.ratios.actualMargin))],
+            ['Chênh lệch biên lãi gộp',ratio(marginGap(inventory.ratios.theoretical,inventory.ratios.actualMargin))],
           ]}/>
-          <p className="muted">Chênh lệch lãi gộp giữa lý thuyết và thực tế, gồm mất hàng, khuyến mãi và đổi trả nếu có. Chênh lệch biên lãi gộp bằng biên lý thuyết trừ biên thực tế, tính bằng điểm phần trăm.</p>
+          <p className="muted">Chênh lệch lãi gộp giữa lý thuyết và thực tế, gồm mất hàng, khuyến mãi và đổi trả nếu có. Chênh lệch biên lãi gộp bằng biên lý thuyết trừ biên thực tế.</p>
         </section>
       </div></>:
       <p>Chưa có kỳ kiểm kê đã chốt.</p>}

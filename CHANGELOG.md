@@ -2,7 +2,7 @@
 
 ## 23/12/2026
 
-- Báo cáo sau kiểm kê hiển thị chênh lệch biên lãi gộp theo điểm phần trăm (lý thuyết trừ thực tế). Giữ nguyên chênh lệch tiền và tỷ lệ hao hụt trên trang Lợi nhuận.
+- Báo cáo sau kiểm kê hiển thị chênh lệch biên lãi gộp với ký hiệu % (lý thuyết trừ thực tế). Giữ nguyên chênh lệch tiền và tỷ lệ hao hụt trên trang Lợi nhuận.
 
 ## 07/12/2026
 
