@@ -13,3 +13,8 @@ export function percent(value:string|null,base:string|null) {
   return ((a<0n)!==(b<0n)?-1:1)*Number(rounded)/100;
 }
 export const netProfitLabel='Lợi nhuận ròng sau chi phí đã ghi';
+
+export function marginGap(theoretical:number|null,actual:number|null) {
+  if(theoretical===null||actual===null)return null;
+  return (Math.round(theoretical*100)-Math.round(actual*100))/100;
+}

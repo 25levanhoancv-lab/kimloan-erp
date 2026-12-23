@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## 23/12/2026
+
+- Báo cáo sau kiểm kê hiển thị chênh lệch biên lãi gộp theo điểm phần trăm (lý thuyết trừ thực tế). Giữ nguyên chênh lệch tiền và tỷ lệ hao hụt trên trang Lợi nhuận.
+
 ## 07/12/2026
 
 ### Thay đổi

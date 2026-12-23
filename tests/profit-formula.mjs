@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {percent,profitFormula} from '../src/lib/profit-formula.ts';
+import {marginGap,percent,profitFormula} from '../src/lib/profit-formula.ts';
 
 const complete=profitFormula({sale:'400000',cost:'240000',revenue:'380000',expenses:'30000'});
 assert.deepEqual([complete.gross,complete.actual,complete.gap,complete.net],['160000','140000','20000','110000']);
@@ -14,3 +14,11 @@ assert.equal(percent(loss.net,loss.revenue),-100);
 assert.equal(percent('10','0'),null);
 assert.equal(percent(null,'100'),null);
 console.log('PASS công thức lãi thực tế, chênh lệch có dấu và đầu vào còn thiếu.');
+
+const report=profitFormula({sale:'145165000',cost:'107309000',revenue:'134248000',expenses:null});
+assert.equal(report.gap,'10917000');
+assert.equal(marginGap(percent(report.gross,report.sale),percent(report.actual,report.revenue)),6.01);
+assert.equal(marginGap(20.07,26.08),-6.01);
+assert.equal(marginGap(0,0),0);
+assert.equal(marginGap(null,10),null);
+assert.equal(marginGap(10,percent('100','0')),null);
