@@ -161,6 +161,11 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .report-inventory-groups h3 { margin: 0; }
 .report-inventory-groups .report-metrics { margin: 8px 0; }
 .report-inventory-groups p { margin: 6px 0 0; }
+.performance-result { padding: clamp(14px, 3vw, 24px); border-radius: 12px; background: #145638; color: white; }
+.performance-result[data-state="loss"] { background: #912934; }
+.performance-result[data-state="unknown"] { background: var(--surface); color: var(--muted); }
+.performance-result h3 { margin: 0 0 6px; color: inherit; font-size: 1rem; }
+.performance-result strong { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .report-top-sales li, .report-sku summary { padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .report-top-sales span, .report-sku summary span { float: right; margin-left: 8px; font-weight: 700; }
 .report-disclosure summary { cursor: pointer; }

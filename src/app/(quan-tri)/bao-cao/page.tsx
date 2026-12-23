@@ -146,10 +146,18 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
           {performance.from&&performance.to?displayDate(performance.from)+' – '+displayDate(performance.to):
             performance.to?'Lũy kế đến '+displayDate(performance.to):'Chưa xác định ngày kiểm kê'} · {performance.count} đợt kiểm kê
         </p>
+        <div className="performance-result" data-state={performance.net===null?'unknown':BigInt(performance.net)<0n?'loss':'profit'}>
+          <h3>Lợi nhuận ròng sau chi phí đã ghi</h3>
+          <strong>{currency(performance.net)}</strong>
+        </div>
+        <h3>Kết quả bán hàng</h3>
         <Metrics entries={[
-          ['Lợi nhuận ròng sau chi phí đã ghi',currency(performance.net)],
           ['Doanh thu đã chốt',currency(performance.revenue)],
+          ['Giá vốn phải trả',currency(performance.cost)],
           ['Lãi gộp thực tế',currency(performance.actual)],
+        ]}/>
+        <h3>Chi phí đã ghi</h3>
+        <Metrics entries={[
           ['Tổng chi phí đã ghi',performance.total===null&&performance.dated?'Chưa ghi chi phí':currency(performance.total)],
           ['Chi phí đầu tư',currency(performance.investment)],
           ['Chi phí hoạt động',currency(performance.operating)],
