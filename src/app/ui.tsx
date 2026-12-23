@@ -176,6 +176,9 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     if(!doc)return;
     const nav=doc.querySelector('body > nav');
     if(!nav)return;
+    const tabs=['sale','customers','settings','catalog','history','overview']
+      .map(tab=>nav.querySelector(`button[data-tab="${tab}"]`));
+    if(tabs.every(tab=>tab!==null))nav.prepend(...tabs);
     const style=doc.createElement('style');
     style.textContent=`@media screen {
       body>header{display:none!important}

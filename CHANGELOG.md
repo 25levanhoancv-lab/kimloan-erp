@@ -215,3 +215,5 @@
 - Gom bộ lọc thời gian Tổng quan POS và bổ sung Tháng này, Tháng trước theo ngày Việt Nam.
 
 - Xếp hạng hàng bán thực tế qua POS theo mã, mở chi tiết size và gom các kỳ vào một bộ lọc thời gian.
+
+- Sắp xếp thanh điều hướng POS theo thứ tự Bán hàng, Khách hàng, Cài đặt in, Sản phẩm, Lịch sử & doanh thu, Tổng quan.
