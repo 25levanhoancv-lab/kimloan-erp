@@ -138,7 +138,10 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .pos-sales-summary > div:first-child { background: #e5f1e8; }
 .pos-sales-summary small { display: block; margin-top: 5px; }
 .pos-sales-range { font-size: .9rem; }
+.pos-sales-ranking { table-layout: fixed; }
 .pos-sales-ranking :is(th,td):first-child { width: 3.5rem; text-align: center; }
+.pos-sales-ranking th:last-child { width: 7rem; white-space: normal; }
+.pos-sales-ranking td:nth-child(2) { white-space: normal; }
 .pos-sales-ranking :is(th,td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .pos-sales-code { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; padding: 4px 0; border: 0; background: none; color: #145638; cursor: pointer; text-align: left; }
 .pos-sales-code span { color: var(--muted); overflow-wrap: anywhere; }
@@ -147,6 +150,11 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .pos-sales-sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .pos-sales-sizes > div { display: flex; gap: 8px; padding: 6px 10px; border-radius: 6px; background: white; }
 .pos-sales-sizes dd { margin: 0; font-weight: 700; }
+@media (max-width: 480px) {
+  .pos-sales-ranking :is(th,td) { padding-inline: 6px; }
+  .pos-sales-ranking :is(th,td):first-child { width: 2.25rem; }
+  .pos-sales-ranking th:last-child { width: 5rem; }
+}
 .stock-toolbar, .stock-heading { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
 .stock-date { font-size: .8rem; }
 .stock-link { border: 0; padding: 0; color: #184c9b; background: transparent; font-weight: 700; text-align: left; }
