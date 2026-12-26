@@ -18,7 +18,7 @@ function failure(error: unknown) {
 export async function GET(request: Request) {
   try {
     const actor = await currentUser();
-    check(actor,'Tài khoản chưa có quyền xem dữ liệu tài chính.',403);
+    check(actor&&actor.role!=='staff','Tài khoản chưa có quyền xem dữ liệu tài chính.',403);
     const query = new URL(request.url).searchParams;
     const revenue = query.get('so') === 'doanh-thu';
     const access = await transaction(client => readAccess(client,actor));
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   try {
     check(hasSameOrigin(request.headers),'Yêu cầu không hợp lệ.',403);
     const actor = await currentUser();
-    check(actor,'Tài khoản chưa có quyền ghi dữ liệu tài chính.',403);
+    check(actor&&actor.role!=='staff','Tài khoản chưa có quyền ghi dữ liệu tài chính.',403);
     const body=record(await request.json());
     if(body.op==='sync-pos-revenue')return Response.json(await syncPosRevenue(actor));
     if(body.op==='void-expense')return Response.json(await voidExpense(actor,body));

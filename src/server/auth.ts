@@ -11,7 +11,7 @@ const derive = promisify(scrypt);
 const cookieName = 'kimloan_session';
 const duration = 8 * 60 * 60;
 const allowCloudLogin = createCloudLoginLimiter();
-export type Account = { id: string; display_name: string; role: 'owner' | 'manager' };
+export type Account = { id: string; display_name: string; role: 'owner' | 'manager' | 'staff' };
 
 function digest(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -54,9 +54,10 @@ export async function currentUser() {
   return result.rows[0] ?? null;
 }
 
-export async function requireUser() {
+export async function requireUser(allowStaff=false) {
   const user = await currentUser();
   if (!user) redirect('/dang-nhap');
+  if(user.role==='staff'&&!allowStaff)redirect('/pos');
   return user;
 }
 

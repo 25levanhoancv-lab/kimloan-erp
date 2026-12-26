@@ -32,6 +32,7 @@ function errorResponse(error: unknown) {
 async function account() {
   const actor = await currentUser();
   check(actor, 'Vui lòng đăng nhập.', 401);
+  check(actor.role!=='staff','Tài khoản nhân viên chỉ được bán hàng POS.',403);
   return actor;
 }
 

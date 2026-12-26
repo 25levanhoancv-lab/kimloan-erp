@@ -1,7 +1,7 @@
 ﻿import 'server-only';
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, randomBytes,randomUUID} from 'node:crypto';
 import {after} from 'next/server';
-import {currentUser} from './auth';
+import {currentUser,type Account} from './auth';
 import {hasSameOrigin} from '../lib/request-origin';
 import {addCheckoutSizes} from './pos-checkout-sizes';
 import {addPosOverviewLayout} from './pos-overview-layout';
@@ -30,6 +30,64 @@ export async function readPosState() {
   const response=await requestPos('/api/state','GET');
   if(!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('POS');
   return response.json() as Promise<unknown>;
+}
+type StaffProduct={code:string;name:string;price:number;cost?:number;unit?:string};
+type StaffBill={id:string;short:string;date:string;staffAccount?:string;checkoutKey?:string;total:number;
+  items:{code:string;name:string;price:number;size:string;qty:number}[]};
+type PosState={p:StaffProduct[];h:StaffBill[];ops:unknown;rev:number};
+export const staffPaymentMethods=['Tiền mặt','Chuyển khoản','Kết hợp'] as const;
+type StaffCheckout={key:string;items:{code:string;size:string;qty:number;price:number}[];
+  method:typeof staffPaymentMethods[number];discount:number;transfer:number;customer:string;phone:string};
+
+async function staffState() {
+  const state=await readPosState() as PosState;
+  if(!Array.isArray(state.p)||!Array.isArray(state.h)||!Number.isSafeInteger(state.rev))throw Error('POS');
+  return state;
+}
+
+export async function staffPosCatalog(){
+  const {p}=await staffState();
+  return p.filter(item=>item.code&&item.name&&Number.isSafeInteger(item.price)&&item.price>=0)
+    .map(({code,name,price})=>({code,name,price}));
+}
+
+export async function staffPosCheckout(actor:Account,input:StaffCheckout){
+  const {p,h,ops,rev}=await staffState();
+  const receipt=({short,date,total,items}:StaffBill)=>({short,date,total,items:items.map(({code,name,price,size,qty})=>({code,name,price,size,qty}))});
+  const saved=h.find(bill=>bill.staffAccount===actor.id&&bill.checkoutKey===input.key);
+  if(saved)return {receipt:receipt(saved)};
+  const items=[];
+  for(const line of input.items){
+    const product=p.find(item=>item.code===line.code);
+    if(!product||product.price!==line.price)return {error:'Giá hoặc danh mục đã thay đổi. Hãy tải lại quầy và chọn lại sản phẩm.',status:409};
+    items.push({...product,qty:line.qty,size:line.size||'Không chọn'});
+  }
+  const subtotal=items.reduce((sum,item)=>sum+item.price*item.qty,0);
+  const total=subtotal-input.discount;
+  if(!Number.isSafeInteger(total)||total<0||input.method==='Kết hợp'&&(input.transfer<=0||input.transfer>=total))
+    return {error:'Kiểm tra số tiền giảm giá hoặc chuyển khoản.',status:400};
+  const now=new Date();
+  const prefix='KL'+now.toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).split('-').reverse().join('')+'-';
+  const last=h.reduce((max,bill)=>{
+    const code=bill.short?.startsWith(prefix)?bill.short.slice(prefix.length):'';
+    return /^\d+$/.test(code)?Math.max(max,Number(code)):max;
+  },0);
+  const bill={
+    id:randomUUID(),short:prefix+String(last+1).padStart(3,'0'),date:now.toISOString(),staff:actor.display_name,
+    staffAccount:actor.id,checkoutKey:input.key,items,subtotal,total,discount:input.discount,method:input.method,
+    paid:total,phone:input.phone,customer:input.customer,
+    ...(input.method==='Kết hợp'?{transfer:input.transfer,cash:total-input.transfer}:{}),
+  };
+  const body=JSON.stringify({p,h:[bill,...h],rev,ops});
+  const response=await requestPos('/api/state','POST',Buffer.from(body));
+  if(response.status===409)return {error:'Dữ liệu vừa đổi. Hãy bấm lưu lại để tiếp tục.',status:409};
+  if(!response.ok)throw Error('POS');
+  const confirmation=await response.json();
+  if(!Number.isSafeInteger(confirmation.rev)||confirmation.rev<=rev)throw Error('POS');
+  const config=posTelegramConfig();
+  const message=config?posTelegramMessage(body,bill.id):null;
+  if(config&&message)after(async()=>{await sendPosTelegram(config,message);});
+  return {receipt:receipt(bill)};
 }
 async function relay(req:Request) {
   const url=new URL(req.url);

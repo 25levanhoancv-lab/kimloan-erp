@@ -132,6 +132,17 @@ select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid #bd
 .stock-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 14px 0; }
 .stock-summary strong { display: block; margin-top: 5px; font-size: 1.25rem; overflow-wrap: anywhere; }
 .pos-sales-panel { min-width: 0; }
+.staff-pos { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:14px; align-items:start; }
+.staff-pos-products { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:8px; margin-top:10px; }
+.staff-pos-products button { display:grid; justify-items:start; white-space:normal; text-align:left; }
+.staff-pos-line { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; gap:6px; }
+.staff-pos-line > strong { grid-column:1 / -1; }
+@media(max-width:760px) { .staff-pos { grid-template-columns:minmax(0,1fr); } }
+@media print {
+  body:has(.staff-pos-receipt) :is(.sidebar,.topbar,.main > :not(.staff-pos-receipt),.staff-pos-receipt button) { display:none; }
+  body:has(.staff-pos-receipt) .shell { display:block; }
+  .staff-pos-receipt { border:0; box-shadow:none; }
+}
 .pos-sales-panel .stock-toolbar { justify-content: flex-start; align-items: end; }
 .pos-sales-panel .stock-toolbar label { min-width: min(100%, 10rem); }
 .pos-sales-summary > div { min-width: 0; padding: 12px; border-radius: 8px; background: var(--surface); }

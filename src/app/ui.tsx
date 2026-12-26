@@ -18,10 +18,10 @@ const menu = [
   { url: '/cai-dat', label: 'Cài đặt hệ thống', Icon: Settings },
 ];
 
-export function Navigation({ mobile = false, reports = false }: { mobile?: boolean; reports?: boolean }) {
+export function Navigation({ mobile = false, reports = false, staff = false }: { mobile?: boolean; reports?: boolean; staff?: boolean }) {
   const pathname = usePathname();
   const links = <nav aria-label={mobile ? 'Điều hướng điện thoại' : 'Điều hướng chính'}>
-    {menu.filter(({url})=>url!=='/bao-cao'||reports).map(({ url, label, Icon }) => {
+    {menu.filter(({url})=>staff?url==='/pos':url!=='/bao-cao'||reports).map(({ url, label, Icon }) => {
       const current = pathname.startsWith(url);
       return <Link key={url} href={url} aria-current={current ? 'page' : undefined}><Icon size={19} aria-hidden="true"/>{label}</Link>;
     })}
@@ -175,9 +175,11 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     if(!doc)return;
     const nav=doc.querySelector('body > nav');
     if(!nav)return;
-    const tabs=['sale','customers','settings','catalog','history','overview']
+    const tabs=['sale','customers','history','settings','catalog','overview']
       .map(tab=>nav.querySelector(`button[data-tab="${tab}"]`));
     if(tabs.every(tab=>tab!==null))nav.prepend(...tabs);
+    const history=nav.querySelector('button[data-tab="history"]');
+    if(history)history.textContent='Lịch sử';
     const style=doc.createElement('style');
     style.textContent=`@media screen {
       body>header{display:none!important}

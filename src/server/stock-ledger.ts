@@ -34,6 +34,7 @@ export async function transaction<T>(work: (client: PoolClient) => Promise<T>) {
 }
 
 export async function readAccess(client: PoolClient, account: Account) {
+  if(account.role==='staff')return (_key:Permission)=>false;
   const rows = account.role === 'owner' ? [] : (await client.query<{ permission: Permission }>(
     'SELECT permission FROM stock_permissions WHERE user_id=$1 AND enabled', [account.id],
   )).rows;

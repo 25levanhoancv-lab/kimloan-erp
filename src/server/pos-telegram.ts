@@ -1,5 +1,6 @@
 import 'server-only';
 
+import {telegramSalesReport} from '../lib/telegram-sales-report';
 const time=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'});
 const numbers=new Intl.NumberFormat('vi-VN');
 
@@ -29,8 +30,13 @@ export function posTelegramMessage(body:string,id:string,now=Date.now()) {
       units+=item.qty;
     }
     if(!Number.isSafeInteger(units))return null;
-    return ['KIM LOAN ERP · Đơn hàng mới','Mã đơn: '+bill.short,'Giờ bán: '+time.format(timestamp),
+    const order=['KIM LOAN ERP · Đơn hàng mới','Mã đơn: '+bill.short,'Giờ bán: '+time.format(timestamp),
       'Số sản phẩm: '+numbers.format(units),'Tổng tiền: '+numbers.format(bill.total)+' ₫'].join('\n');
+    try{
+      return order+'\n\n────────────\n\n'+telegramSalesReport(h,'now',new Date(Math.max(now,timestamp+1)));
+    }catch{
+      return order+'\n\nChưa đủ dữ liệu để tổng hợp báo cáo hôm nay.';
+    }
   }catch{return null;}
 }
 

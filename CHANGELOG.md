@@ -243,3 +243,5 @@
 - Tin báo cáo Telegram tách ba nhóm, ưu tiên doanh thu và số đơn trước.
 
 - Các bộ lọc báo cáo POS, tồn kho, hiệu quả kinh doanh và doanh thu dùng Tuần này từ thứ Hai đến hôm nay.
+
+- Thêm quyền nhân viên chỉ bán hàng POS, sắp xếp tab POS và kèm báo cáo lũy kế trong tin đơn mới.
