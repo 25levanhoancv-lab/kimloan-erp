@@ -67,7 +67,7 @@ async function relay(req:Request) {
     if(upstream.status===200&&path==='/api/state'&&body&&orderId){
       const config=posTelegramConfig();
       const message=config?posTelegramMessage(body.toString('utf8'),orderId):null;
-      if(config&&message)after(()=>sendPosTelegram(config,message));
+      if(config&&message)after(async()=>{await sendPosTelegram(config,message);});
     }
     return new Response(upstream.body,{status:upstream.status,headers:{...headers,'Content-Type':'application/json'}});
   } catch {return fail(502);}

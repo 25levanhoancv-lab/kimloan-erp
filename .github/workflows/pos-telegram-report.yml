@@ -1,0 +1,31 @@
+name: Báo cáo Telegram POS
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+    - cron: "0 14 * * *"
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Gửi báo cáo theo giờ Việt Nam
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          REPORT_SECRET: ${{ secrets.POS_TELEGRAM_SCHEDULE_SECRET }}
+        run: |
+          if [ -z "$REPORT_SECRET" ]; then
+            echo "Chưa cấu hình báo cáo định kỳ."
+            exit 0
+          fi
+          case "$SCHEDULE" in
+            '0 0 * * *') mode=yesterday ;;
+            '0 14 * * *') mode=shift ;;
+            *) exit 1 ;;
+          esac
+          curl --fail --silent --show-error --max-time 150 \
+            --request POST --header "X-POS-Report-Secret: $REPORT_SECRET" \
+            "https://kimloan-erp.onrender.com/api/pos-telegram-report?mode=$mode"

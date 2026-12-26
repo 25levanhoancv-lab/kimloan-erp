@@ -46,7 +46,8 @@ export async function sendPosTelegram(config:{token:string;chat:string},message:
       method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({chat_id:config.chat,text:message}),signal:AbortSignal.timeout(8000),
     });
-    if(response.ok&&(await response.json()).ok===true)return;
+    if(response.ok&&(await response.json()).ok===true)return true;
   }catch{ /* Avoid including a credential-bearing URL in logs. */ }
   console.warn('Telegram POS: không xác nhận được tin nhắn.');
+  return false;
 }
