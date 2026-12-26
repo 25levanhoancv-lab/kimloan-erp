@@ -1,11 +1,13 @@
 ﻿import 'server-only';
 import {createHash, randomBytes} from 'node:crypto';
+import {after} from 'next/server';
 import {currentUser} from './auth';
 import {hasSameOrigin} from '../lib/request-origin';
 import {addCheckoutSizes} from './pos-checkout-sizes';
 import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
 import {addPosExchangeLayout} from './pos-exchange-layout';
+import {markPosCheckout,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -56,11 +58,17 @@ async function relay(req:Request) {
       if(!upstream.ok) return fail(502);
       const html=(await upstream.text()).replaceAll("'/api/","'/api/quay?path=/api/")
         .replace('href="/logout"','target="_top" href="/"').replace('>Đăng xuất</a>','>Về ERP</a>');
-      const content=addPosExchangeLayout(addPosSalesReport(addPosOverviewLayout(addCheckoutSizes(html))));
+      const content=addPosExchangeLayout(addPosSalesReport(addPosOverviewLayout(addCheckoutSizes(markPosCheckout(html)))));
       return new Response(content,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }
     if(!upstream.headers.get('content-type')?.includes('application/json')) return fail(502);
+    const orderId=req.headers.get('x-pos-new-order');
+    if(upstream.status===200&&path==='/api/state'&&body&&orderId){
+      const config=posTelegramConfig();
+      const message=config?posTelegramMessage(body.toString('utf8'),orderId):null;
+      if(config&&message)after(()=>sendPosTelegram(config,message));
+    }
     return new Response(upstream.body,{status:upstream.status,headers:{...headers,'Content-Type':'application/json'}});
   } catch {return fail(502);}
 }

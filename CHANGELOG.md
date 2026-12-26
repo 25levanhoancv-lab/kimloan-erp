@@ -235,3 +235,5 @@
 - Bỏ mục Tính lợi nhuận khỏi thanh điều hướng chính của ERP.
 
 - Báo cáo tổng có mục Quản lý tồn kho, dùng chung chỉ số số lượng, giá trị theo giá nhập và giá bán, cùng lãi gộp tiềm năng với phân hệ kho.
+
+- Chuẩn bị thông báo Telegram cho đơn POS đã lưu. Chỉ gửi khi có cấu hình nhóm nhận trên máy chủ.
