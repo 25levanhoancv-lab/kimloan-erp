@@ -1,5 +1,7 @@
+import {mondayOfWeek} from './week-start';
+
 export const performanceModes={
-  all:'Lũy kế đến hôm nay',month:'Theo tháng',quarter:'Theo quý',year:'Theo năm',
+  all:'Lũy kế đến hôm nay',week:'Tuần này',month:'Theo tháng',quarter:'Theo quý',year:'Theo năm',
   inventory:'Theo đợt kiểm kê',custom:'Khoảng ngày tùy chọn',
 };
 const vnDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
@@ -18,7 +20,9 @@ export function performanceScope(query:{hq?:string;hqKy?:string;hqMoc?:string;hq
   const date=(year:number,month:number,day:number)=>new Date(Date.UTC(year,month-1,day)).toISOString().slice(0,10);
   let from:string|undefined;
   let to=today;
-  if(mode==='month'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(key)){
+  if(mode==='week'){
+    from=mondayOfWeek(today);
+  }else if(mode==='month'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(key)){
     const [y,m]=key.split('-').map(Number);
     from=key+'-01';to=date(y,m+1,0);
   }else if(mode==='year'&&/^[1-9]\d{3}$/.test(key)){

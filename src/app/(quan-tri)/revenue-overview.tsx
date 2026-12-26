@@ -75,7 +75,7 @@ export function RevenueOverview({canWrite,canExport,canSyncPos,currentMonth=fals
     if(preset==='custom'){params.set('tu',String(input.get('tu')));params.set('den',String(input.get('den')));}
     if(['today','week','month','previous'].includes(preset)){
       const start=new Date(localDay()+'T00:00Z'),end=new Date(start);
-      if(preset==='week'){start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);end.setTime(+start+6*86400000);}
+      if(preset==='week')start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
       if(preset==='month'||preset==='previous'){
         start.setUTCDate(1);
         if(preset==='previous')start.setUTCMonth(start.getUTCMonth()-1);

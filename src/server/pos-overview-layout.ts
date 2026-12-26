@@ -42,7 +42,7 @@ const overviewLayout = String.raw`<style>
   const filterLabel = document.createElement('summary');
   const options = document.createElement('div');
   const modes = [
-    ['today','Hôm nay'], ['yesterday','Hôm qua'], ['month','Tháng này'],
+    ['today','Hôm nay'], ['yesterday','Hôm qua'], ['week','Tuần này'], ['month','Tháng này'],
     ['previousMonth','Tháng trước'], ['all','Tất cả'],
   ];
   function monthKey(mode, today = dayVN(new Date())) {
@@ -50,6 +50,16 @@ const overviewLayout = String.raw`<style>
     return new Date(Date.UTC(year, month - (mode === 'month' ? 1 : 2), 1)).toISOString().slice(0,7);
   }
   window.klPosOverviewFilter = day => {
+    if (reportMode === 'week') {
+      const today = dayVN(new Date());
+      const start = new Date(today + 'T00:00:00Z');
+      start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+      const from = start.toISOString().slice(0,10);
+      return bill => {
+        const billDay = dayVN(bill.date);
+        return billDay >= from && billDay <= today;
+      };
+    }
     if (reportMode !== 'month' && reportMode !== 'previousMonth') return bill => !day || dayVN(bill.date) === day;
     const today = dayVN(new Date());
     const month = monthKey(reportMode, today);
@@ -73,7 +83,7 @@ const overviewLayout = String.raw`<style>
       button.dataset.mode = mode;
       button.textContent = label;
       button.addEventListener('click', () => {
-        if (mode === 'month' || mode === 'previousMonth') date.value = '';
+        if (mode === 'week' || mode === 'month' || mode === 'previousMonth') date.value = '';
         setReportDay(mode);
         closeFilter();
       });
@@ -98,9 +108,9 @@ const overviewLayout = String.raw`<style>
     const label = modes.find(([mode]) => mode === reportMode)?.[1];
     filterLabel.textContent = 'Lọc thời gian · ' + (label ?? (date.value ? date.value.split('-').reverse().join('/') : 'Tất cả'));
     for (const button of options.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === reportMode));
-    if (reportMode === 'month' || reportMode === 'previousMonth') {
+    if (reportMode === 'week' || reportMode === 'month' || reportMode === 'previousMonth') {
       const heading = document.querySelector('#reportStats > p:first-child > b');
-      if (heading) heading.textContent = label + ' · ' + monthKey(reportMode).split('-').reverse().join('/');
+      if (heading) heading.textContent = reportMode === 'week' ? label : label + ' · ' + monthKey(reportMode).split('-').reverse().join('/');
     }
   }
   const hiddenLabel = 'Sản phẩm bán ròng';

@@ -32,19 +32,28 @@ const salesReport = String.raw`<style>
   dialog.setAttribute('aria-labelledby', 'kl-pos-sales-title');
   dialog.innerHTML = '<div class="kl-report-top"><h2 id="kl-pos-sales-title">Báo cáo bán hàng</h2><button type="button" data-close>Đóng</button></div>'
     + '<form><label>Từ ngày<input type="date" name="from" min="' + firstDay + '" value="' + firstDay + '" required></label>'
-    + '<label>Đến ngày<input type="date" name="to" min="' + firstDay + '" required></label><button type="submit">Xem báo cáo</button></form>'
+    + '<label>Đến ngày<input type="date" name="to" min="' + firstDay + '" required></label><button type="button" data-week>Tuần này</button><button type="submit">Xem báo cáo</button></form>'
     + '<p class="kl-pos-report-caption">Xếp hạng theo số lượng bán sau khi trừ hàng nhận lại khi đổi. Giao dịch hủy hoặc hoàn đã được loại trừ.</p>'
     + '<p role="status" aria-live="polite" data-status></p><div class="kl-pos-rankings" data-results></div>';
   document.body.append(dialog);
   const form = dialog.querySelector('form');
   const status = dialog.querySelector('[data-status]');
   const results = dialog.querySelector('[data-results]');
-  const submit = form.querySelector('button');
+  const submit = form.querySelector('button[type="submit"]');
   const number = new Intl.NumberFormat('vi-VN');
   const dateLabel = value => value.split('-').reverse().join('/');
   const today = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   let request;
   form.elements.to.value = today();
+  form.querySelector('[data-week]').addEventListener('click', () => {
+    const end = today();
+    const monday = new Date(end + 'T00:00:00Z');
+    monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+    const start = monday.toISOString().slice(0,10);
+    form.elements.from.value = start < firstDay ? firstDay : start;
+    form.elements.to.value = end;
+    form.requestSubmit();
+  });
 
   const noSize = 'Chưa ghi size';
   function summarize(rows) {

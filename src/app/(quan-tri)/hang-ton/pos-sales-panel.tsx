@@ -2,6 +2,7 @@
 
 import {Fragment,useEffect,useState} from 'react';
 import {ChevronDown} from 'lucide-react';
+import {mondayOfWeek} from '../../../lib/week-start';
 import {rankPosSales,rankedPosSizes} from '../../../lib/pos-rank';
 import {stockApi,fmt,money} from './stock-browser';
 
@@ -9,7 +10,7 @@ type Product={sku:string;name:string};
 type Row=Product & {size:string;sold:number;returned:number};
 type Report={sales:Row[];products:Product[];incomplete:string[];netRevenue:string|null};
 const periods={
-  today:'Hôm nay',yesterday:'Hôm qua',month:'Tháng này',previous:'Tháng trước',quarter:'3 tháng gần nhất',all:'Tất cả',
+  today:'Hôm nay',yesterday:'Hôm qua',week:'Tuần này',month:'Tháng này',previous:'Tháng trước',quarter:'3 tháng gần nhất',all:'Tất cả',
 };
 type Period=keyof typeof periods;
 const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
@@ -22,6 +23,7 @@ function dateRange(period:Period){
   const date=(offset:number,dayOfMonth:number)=>new Date(Date.UTC(year,month-1+offset,dayOfMonth)).toISOString().slice(0,10);
   switch(period){
     case 'today': return {from:today,to:today};
+    case 'week': return {from:mondayOfWeek(today),to:today};
     case 'yesterday': return {from:date(0,day-1),to:date(0,day-1)};
     case 'month': return {from:date(0,1),to:today};
     case 'previous': return {from:date(-1,1),to:date(0,0)};

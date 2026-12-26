@@ -241,3 +241,5 @@
 - Thêm báo cáo Telegram lúc 21:00, 07:00 và theo lệnh /baocao trong nhóm đã cấu hình.
 
 - Tin báo cáo Telegram tách ba nhóm, ưu tiên doanh thu và số đơn trước.
+
+- Các bộ lọc báo cáo POS, tồn kho, hiệu quả kinh doanh và doanh thu dùng Tuần này từ thứ Hai đến hôm nay.
