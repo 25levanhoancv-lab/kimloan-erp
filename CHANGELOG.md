@@ -239,3 +239,5 @@
 - Chuẩn bị thông báo Telegram cho đơn POS đã lưu. Chỉ gửi khi có cấu hình nhóm nhận trên máy chủ.
 
 - Thêm báo cáo Telegram lúc 21:00, 07:00 và theo lệnh /baocao trong nhóm đã cấu hình.
+
+- Tin báo cáo Telegram tách ba nhóm, ưu tiên doanh thu và số đơn trước.

@@ -53,14 +53,20 @@ export function telegramSalesReport(history:Bill[],type:TelegramReportType,now:D
     }else unclassified+=net!;
   }
   return [
-    'KIM LOAN ERP · '+title,
+    '📊 '+title.toLocaleUpperCase('vi-VN')+' · KIM LOAN ERP',
     day+' · 00:00 – '+cutoff+' (giờ Việt Nam)',
+    '',
+    '💰 KẾT QUẢ BÁN HÀNG',
     'Doanh thu thuần: '+money(revenue),
     'Số đơn bán hàng mới: '+number.format(orders),
-    'Trung bình tiền / đơn: '+(orders?money(Math.round(orderRevenue/orders)):'—'),
-    'Trung bình SP / đơn: '+(orders&&!missingUnits?number.format(units/orders):'—'),
-    'Tiền mặt: '+money(cash),
-    'Chuyển khoản: '+money(transfer),
-    ...(unclassified?['Chưa phân loại: '+money(unclassified)]:[]),
+    '',
+    '📊 CHỈ SỐ TRUNG BÌNH',
+    '• Trung bình tiền / đơn: '+(orders?money(Math.round(orderRevenue/orders)):'—'),
+    '• Trung bình SP / đơn: '+(orders&&!missingUnits?number.format(units/orders):'—'),
+    '',
+    '💳 THANH TOÁN',
+    '• Tiền mặt: '+money(cash),
+    '• Chuyển khoản: '+money(transfer),
+    ...(unclassified?['• Chưa phân loại: '+money(unclassified)]:[]),
   ].join('\n');
 }
