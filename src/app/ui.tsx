@@ -141,7 +141,7 @@ function reconcile(history:Bill[], day:string, products:ProductRow[]) {
 
 
 const posOrigin='https://kimloan-erp.onrender.com';
-export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
+export function PosDesk({products,today,staff=false}:{products:ProductRow[];today:string;staff?:boolean}) {
   const frame=useRef<HTMLIFrameElement>(null);
   const desk=useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -233,7 +233,7 @@ export function PosDesk({products,today}:{products:ProductRow[];today:string}) {
     return ()=>{clearTimeout(timer);window.removeEventListener('message',receive);};
   },[request,day,products]);
   const controls=<div className="kl-controls">
-    <button type="button" onClick={()=>dialog.current?.showModal()}><Scale size={17}/>Đối chiếu</button>
+    {!staff&&<button type="button" onClick={()=>dialog.current?.showModal()}><Scale size={17}/>Đối chiếu</button>}
     <button type="button" className="kl-expand" aria-pressed={wide} onClick={expand}>
       {wide?<Minimize size={17}/>:<Maximize size={17}/>} {wide?'Thu nhỏ':'Toàn màn hình'}
     </button>

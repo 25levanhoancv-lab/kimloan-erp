@@ -245,3 +245,5 @@
 - Các bộ lọc báo cáo POS, tồn kho, hiệu quả kinh doanh và doanh thu dùng Tuần này từ thứ Hai đến hôm nay.
 
 - Thêm quyền nhân viên chỉ bán hàng POS, sắp xếp tab POS và kèm báo cáo lũy kế trong tin đơn mới.
+
+- Nhân viên dùng quầy POS chung. Sản phẩm và Tổng quan bị làm mờ và khóa.

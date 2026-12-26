@@ -8,6 +8,7 @@ import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
 import {addPosExchangeLayout} from './pos-exchange-layout';
 import {markPosCheckout,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
+import {staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -105,18 +106,32 @@ async function relay(req:Request) {
         !/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')||
         !['/api/state','/api/printer','/api/print-jobs'].includes(path)) return fail(403);
   } else if(req.method!=='GET'||!/^\/$|^\/api\/(state|agent-status|printer|print-jobs\/[a-f0-9]{32})$/.test(path)) return fail(404);
-  if((await currentUser())?.role!=='owner') return fail(403);
+  const actor=await currentUser();
+  if(!actor||actor.role==='manager') return fail(403);
   if(Number(req.headers.get('content-length'))>20971520) return fail(413);
-  const body=write?Buffer.from(await req.arrayBuffer()):undefined;
+  let body=write?Buffer.from(await req.arrayBuffer()):undefined;
   if(body && body.length>20971520) return fail(413);
   try {
+    if(actor.role==='staff'&&path==='/api/state'){
+      const state=await readPosState() as SharedPosState;
+      if(!Array.isArray(state.h)||!Array.isArray(state.p)||!Number.isSafeInteger(state.rev))return fail(502);
+      if(!write)return Response.json(staffView(state),{headers});
+      try{
+        if(!body)return fail(400);
+        const submitted=JSON.parse(body.toString('utf8'));
+        if(submitted?.rev!==state.rev)return fail(409);
+        body=Buffer.from(JSON.stringify(staffSave(state,submitted,actor.display_name)));
+      }catch{return fail(403);}
+    }
     const upstream=await requestPos(path,req.method,body);
     if(upstream.status===503) return fail(503);
     if(path==='/') {
       if(!upstream.ok) return fail(502);
       const html=(await upstream.text()).replaceAll("'/api/","'/api/quay?path=/api/")
         .replace('href="/logout"','target="_top" href="/"').replace('>Đăng xuất</a>','>Về ERP</a>');
-      const content=addPosExchangeLayout(addPosSalesReport(addPosOverviewLayout(addCheckoutSizes(markPosCheckout(html)))));
+      const base=addCheckoutSizes(markPosCheckout(html));
+      const content=actor.role==='staff'?staffDesk(addPosExchangeLayout(base)):
+        addPosExchangeLayout(addPosSalesReport(addPosOverviewLayout(base)));
       return new Response(content,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }

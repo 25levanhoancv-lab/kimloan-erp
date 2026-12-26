@@ -1,0 +1,116 @@
+import 'server-only';
+import {isDeepStrictEqual} from 'node:util';
+
+type Row=Record<string,unknown>;
+type Item=Row & {code:string;price:number;qty:number;size:string};
+type Bill=Row & {id:string;items:Item[]};
+export type SharedPosState={rev:number;p:Item[];h:Bill[];ops?:Row};
+const editableBillFields=['status','reason','reversedAt','refundAmount','exchangeTo','printRequests'];
+const object=(value:unknown):value is Row=>!!value&&typeof value==='object'&&!Array.isArray(value);
+
+function stripCost(value:unknown):unknown{
+  if(Array.isArray(value))return value.map(stripCost);
+  if(!object(value))return value;
+  return Object.fromEntries(Object.entries(value).filter(([key])=>!['cost','staffAccount','checkoutKey'].includes(key))
+    .map(([key,entry])=>[key,stripCost(entry)]));
+}
+
+function redact<T>(value:T){return stripCost(value) as T;}
+
+export function staffView(state:SharedPosState){
+  return {rev:state.rev,p:redact(state.p),h:redact(state.h),ops:{heldOrders:redact(state.ops?.heldOrders??[])}};
+}
+
+function restoreLines(value:unknown,catalog:Item[]){
+  if(!Array.isArray(value)||!value.length||value.length>100)throw Error('items');
+  return value.map((line:Item)=>{
+    const source=catalog.find(item=>item.code===line?.code&&item.price===line.price);
+    if(!source||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>999||
+      typeof line.size!=='string'||line.size.length>40)throw Error('catalog');
+    return {...source,size:line.size,qty:line.qty};
+  });
+}
+
+export function staffSave(before:SharedPosState,input:SharedPosState,staff:string){
+  if(input.rev!==before.rev)throw Error('revision');
+  const visible=staffView(before);
+  if(!isDeepStrictEqual(input.p,visible.p)||!Array.isArray(input.h)||
+    input.h.length<before.h.length||input.h.length>before.h.length+1)throw Error('state');
+  const history=new Map(before.h.map((bill,index)=>[bill.id,{original:bill,visible:visible.h[index]}]));
+  const seen=new Set<string>();
+  const h=input.h.map((bill,index)=>{
+    if(!object(bill)||typeof bill.id!=='string'||!bill.id||seen.has(bill.id))throw Error('bill');
+    seen.add(bill.id);
+    const stored=history.get(bill.id);
+    if(stored){
+      if(isDeepStrictEqual(bill,stored.visible))return stored.original;
+      const changed=new Set([...Object.keys(bill),...Object.keys(stored.visible)]);
+      const patch:Row={};
+      for(const key of changed){
+        if(isDeepStrictEqual(bill[key],stored.visible[key]))continue;
+        if(!editableBillFields.includes(key))throw Error('locked');
+        patch[key]=bill[key];
+      }
+      if(patch.status!==undefined&&(stored.original.status||!['cancel','refund','exchanged'].includes(String(patch.status))))throw Error('status');
+      if(patch.printRequests!==undefined&&(!Array.isArray(patch.printRequests)||patch.printRequests.some(date=>typeof date!=='string')))throw Error('print');
+      if(patch.status==='exchanged'&&!input.h.some(row=>row.short===patch.exchangeTo&&row.exchangeFrom===(stored.original.short||bill.id)))throw Error('missing exchange');
+      return {...stored.original,...patch};
+    }
+    if(index!==0||!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(bill.id)||
+      typeof bill.short!=='string'||!/^KL\d{8}-\d+$/.test(bill.short)||before.h.some(row=>row.short===bill.short))throw Error('identity');
+    const when=typeof bill.date==='string'?Date.parse(bill.date):NaN;
+    if(!Number.isFinite(when)||Math.abs(Date.now()-when)>600000)throw Error('date');
+    const parent=bill.exchangeFrom?before.h.find(row=>row.short===bill.exchangeFrom||row.id===bill.exchangeFrom):undefined;
+    if(bill.exchangeFrom&&(!parent||parent.status))throw Error('exchange');
+    const items=restoreLines(bill.items,[...(parent?.items??[]),...before.p]);
+    const subtotal=items.reduce((sum,item)=>sum+item.price*item.qty,0);
+    if(typeof bill.discount!=='number'||!Number.isSafeInteger(bill.discount)||bill.discount<0||bill.discount>subtotal||
+      bill.total!==subtotal-bill.discount||bill.subtotal!==subtotal||bill.status)throw Error('total');
+    const saved:Bill={...redact(bill),items,staff};
+    if(parent){
+      if(bill.exchangeCredit!==parent.total||bill.exchangeDiff!==Number(bill.total)-Number(parent.total)||
+        !input.h.some(row=>row.id===parent.id&&row.exchangeTo===bill.short&&row.status==='exchanged'))throw Error('exchange total');
+      saved.exchangeNew=restoreLines(bill.exchangeNew,before.p);
+      saved.exchangeReturned=restoreLines(bill.exchangeReturned,parent.items);
+    }
+    return saved;
+  });
+  for(const id of history.keys())if(!seen.has(id))throw Error('deleted bill');
+  const held=input.ops?.heldOrders??[];
+  if(!Array.isArray(held)||held.length>100)throw Error('held');
+  const originalHeld=Array.isArray(before.ops?.heldOrders)?before.ops.heldOrders:[];
+  const heldOrders=held.map(row=>{
+    if(!object(row))throw Error('held');
+    const original=originalHeld.find(old=>isDeepStrictEqual(redact(old),row));
+    if(original)return original;
+    return {...redact(row),items:restoreLines(row.items,before.p)};
+  });
+  return {rev:before.rev,p:before.p,h,ops:{...before.ops,heldOrders}};
+}
+
+export function staffDesk(html:string){
+  const locks=String.raw`<style>
+body>nav button:disabled { opacity:.45; cursor:not-allowed; }
+#catalog,#overview { display:none !important }
+</style><script>
+(() => {
+  const original=tab;
+  tab=function(id){
+    if(id==='catalog'||id==='overview')return;
+    return original.call(this,id);
+  };
+  for(const name of ['catalog','overview']){
+    const button=document.querySelector('nav button[data-tab="'+name+'"]');
+    if(button){
+      button.disabled=true;
+      button.title='Chỉ chủ dự án có quyền truy cập';
+    }
+  }
+})();
+</script>`;
+  const withoutDefaults=html.replace(/let defaults=\[[\s\S]*?\];function api\(/,'let defaults=[];function api(');
+  if(withoutDefaults===html)throw Error('Mẫu quầy nhân viên chưa tương thích.');
+  return /<\/body\s*>/i.test(withoutDefaults)
+    ?withoutDefaults.replace(/<\/body\s*>/i,()=>locks+'</body>')
+    :withoutDefaults+locks;
+}
