@@ -9,11 +9,16 @@ const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh
 
 type Sale = { day: string; sku: string; name: string; size: string; sold: number; returned: number };
 
-export async function posReport(from = firstPosDay, to = dayFormat.format(new Date()), includeMetrics = false) {
+export async function posReport(from = firstPosDay, to = dayFormat.format(new Date()), includeMetrics = false, afterBill?:string) {
   let payload: Record<string, unknown>;
   try { payload = record(await readPosState()); }
   catch { throw new StockError('Chưa kết nối được POS. Hãy thử lại.', 502); }
   check(Array.isArray(payload.h), 'Dữ liệu POS không hợp lệ.', 502);
+  const anchors=afterBill?payload.h.map(record).filter(bill=>bill.short===afterBill):[];
+  check(!afterBill||anchors.length===1&&typeof anchors[0].date==='string'&&Number.isFinite(Date.parse(anchors[0].date)),
+    'Không tìm được duy nhất hóa đơn bắt đầu đồng bộ tồn trong POS.',409);
+  const anchorDate=anchors.length?String(anchors[0].date):null;
+  const anchorTime=anchorDate?Date.parse(anchorDate):null;
   const daily = new Map<string, number>();
   const sales = new Map<string, Sale>();
   const identities = new Set<string>();
@@ -24,6 +29,16 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
     check(typeof bill.date === 'string' && Number.isFinite(Date.parse(bill.date)), 'Có hóa đơn POS thiếu ngày hợp lệ.', 502);
     const day = dayFormat.format(new Date(bill.date));
     if (day < firstPosDay || day < from || day > to) continue;
+    if(anchorTime!==null){
+      const stamp=Date.parse(bill.date);
+      if(stamp<anchorTime||bill.id===anchors[0].id)continue;
+      if(stamp===anchorTime){
+        const short=bill.short;
+        check(typeof short==='string'&&/^KL\d{8}-\d+$/.test(short),
+          'Có hóa đơn cùng giờ với mốc nhưng không xác định được thứ tự.',409);
+        if(Number(short.split('-').at(-1))<=Number(afterBill!.split('-').at(-1)))continue;
+      }
+    }
     check(typeof bill.id === 'string' && bill.id && !identities.has(bill.id), 'Danh sách POS có mã hóa đơn trùng hoặc thiếu.', 502);
     identities.add(bill.id);
     const status = bill.status || '';
@@ -71,7 +86,7 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
       }
     }
   }
-  return {daily:[...daily].sort(([a],[b])=>a.localeCompare(b)),
+  return {anchorDate,daily:[...daily].sort(([a],[b])=>a.localeCompare(b)),
     sales:[...sales.values()].sort((a,b)=>b.day.localeCompare(a.day)||a.sku.localeCompare(b.sku,'vi',{numeric:true})||a.size.localeCompare(b.size,'vi',{numeric:true})),
     incomplete:[...incomplete].sort(),
     metrics:{orders,units,orderRevenue,cost:missingCost?null:cost}};

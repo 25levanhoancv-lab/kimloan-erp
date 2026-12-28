@@ -7,6 +7,7 @@ import { ExcelPanel } from './excel-panel';
 import { PeriodPanel } from './period-panel';
 import { SalesPanel } from './sales-panel';
 import { PosSalesPanel } from './pos-sales-panel';
+import { PosStockPanel } from './pos-stock-panel';
 import { stockTotal } from '../../../lib/stock-total';
 import { InventoryMetrics } from '../inventory-metrics';
 import { at, download, fmt, kindNames, money, stockApi, titles, type Access, type Detail, type Doc, type Inventory, type Item, type Page, type View } from './stock-browser';
@@ -24,6 +25,7 @@ export function Warehouse() {
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<View>('inventory');
   const [salesSource,setSalesSource]=useState<'inventory'|'pos'>('inventory');
+  const [stockSource,setStockSource]=useState<'inventory'|'pos'>('inventory');
   const [input, setInput] = useState({ q: '', from: '', to: '' });
   const [filter, setFilter] = useState(input);
   const [page, setPage] = useState(1);
@@ -94,7 +96,8 @@ export function Warehouse() {
     } catch (error) { setIssue((error as Error).message); }
     finally { setSaving(false); }
   }
-  const overview = view === 'inventory' && result && 'summary' in result ? result : null;
+  const liveStock=view==='inventory'&&stockSource==='pos'&&access?.owner&&mayRead;
+  const overview = view === 'inventory' && !liveStock && result && 'summary' in result ? result : null;
   const total = overview ? stockTotal(overview.summary,overview.total) : null;
   const docs = result && 'showPrice' in result ? result : null;
 
@@ -110,6 +113,11 @@ export function Warehouse() {
     {issue && <p className="notice error stock-issue" role="alert">{issue}</p>}
     {excel && access && <ExcelPanel access={access} onSaved={saved}/>}
     {view==='counts'&&access?.owner&&<PeriodPanel onSaved={saved} canExport={can('excelOut')}/>}
+    {view==='inventory'&&access?.owner&&mayRead&&<nav className="stock-tabs" aria-label="Nguồn tồn kho">
+      <button type="button" aria-current={stockSource==='inventory'?'page':undefined} onClick={()=>setStockSource('inventory')}>Tồn kho theo kiểm kê</button>
+      <button type="button" aria-current={stockSource==='pos'?'page':undefined} onClick={()=>setStockSource('pos')}>Tồn kho theo POS</button>
+    </nav>}
+    {liveStock&&<PosStockPanel/>}
     {view==='sales'&&mayRead&&<>
       <nav className="stock-tabs" aria-label="Nguồn hàng đã bán">
         <button type="button" aria-current={salesSource==='inventory'?'page':undefined} onClick={()=>setSalesSource('inventory')}>Hàng đã bán theo kiểm kê</button>
@@ -119,7 +127,7 @@ export function Warehouse() {
     </>}
     {access && !mayRead && !mayCreate && <p className="panel">Tài khoản chưa được cấp quyền cho mục này.</p>}
     {overview && <InventoryMetrics inventory={overview}/>}
-    {access && (mayRead || mayCreate) && <div className="stock-toolbar">
+    {!liveStock&&access && (mayRead || mayCreate) && <div className="stock-toolbar">
       {mayRead && view!=='sales' && <form className="search" onSubmit={event => { event.preventDefault(); setPage(1); setFilter({ ...input }); }}>
         <input aria-label="Tìm mã hoặc tên" placeholder="Tìm mã, tên hoặc chứng từ" maxLength={160} value={input.q} onChange={e => setInput({ ...input, q: e.target.value })}/>
         {view !== 'inventory' && <><label className="stock-date">Từ ngày<input type="date" value={input.from} onChange={e => setInput({ ...input, from: e.target.value })}/></label>

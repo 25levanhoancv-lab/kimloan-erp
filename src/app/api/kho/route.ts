@@ -13,6 +13,7 @@ import { skuOrder } from '../../../server/sku-order';
 import { stockTotal } from '../../../lib/stock-total';
 import { salesReport } from '../../../server/sales-report';
 import { posReport, firstPosDay } from '../../../server/pos-report';
+import { posStock } from '../../../server/pos-stock';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -107,6 +108,7 @@ export async function GET(request: Request) {
   try {
     const actor = await account();
     const query = new URL(request.url).searchParams;
+    if(query.get('op')==='pos-stock')return json(await posStock(actor));
     if(query.get('op')==='pos-sales'){
       check(actor.role==='owner','Chỉ chủ dự án được xem hàng bán từ POS.',403);
       const from=query.get('from')||firstPosDay;

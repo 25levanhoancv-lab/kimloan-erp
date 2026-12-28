@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Tồn kho song song theo POS
+
+- Thêm báo cáo tồn theo POS cạnh báo cáo kiểm kê. Dùng tồn đợt 2 và hóa đơn KL25122026-011 làm mốc, cập nhật nhập sau kiểm kê và bán ròng sau hóa đơn.
+
 ## Bổ sung tài chính sau chốt kiểm kê
 
 - Chủ dự án có thể ghi doanh thu thực tế và bổ sung giá vốn cho mã còn thiếu. Lưu căn cứ đối soát riêng và giữ bản kiểm kê đã chốt.
