@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {at,fmt,stockApi} from './stock-browser';
 
 type PosStock={
@@ -15,6 +15,23 @@ export function PosStockPanel(){
   const [error,setError]=useState('');
   const [search,setSearch]=useState('');
   const [revision,setRevision]=useState(0);
+  const [saving,setSaving]=useState(false);
+  const [correctionMessage,setCorrectionMessage]=useState('');
+  async function correct(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const form=event.currentTarget;
+    setSaving(true);
+    setCorrectionMessage('');
+    try{
+      const result=await stockApi<{message:string}>({},{
+        ...Object.fromEntries(new FormData(form)),op:'pos-correct-sku',
+      });
+      setCorrectionMessage(result.message);
+      form.reset();
+      setRevision(value=>value+1);
+    }catch(issue){setCorrectionMessage((issue as Error).message);}
+    finally{setSaving(false);}
+  }
   useEffect(()=>{
     let active=true;
     let pending=false;
@@ -44,6 +61,19 @@ export function PosStockPanel(){
       <label>Tìm mã hoặc tên<input value={search} onChange={event=>setSearch(event.target.value)}/></label>
       <button className="button secondary" type="button" onClick={()=>setRevision(value=>value+1)}>Làm mới số liệu POS</button>
     </div>
+    <details>
+      <summary>Sửa mã hàng đã bán</summary>
+      <p>Chuyển toàn bộ số lượng của mã cũ trên các hóa đơn được chọn. Báo cáo giữ nguyên size và số tiền đã thu.</p>
+      <form className="stock-toolbar" onSubmit={correct}>
+        <label>Mã hóa đơn cần sửa<input name="bills" maxLength={500} required/></label>
+        <label>Mã hàng cũ<input name="from" maxLength={60} required/></label>
+        <label>Mã hàng đúng<input name="to" maxLength={60} required/></label>
+        <label>Tổng số lượng cần sửa<input name="quantity" inputMode="numeric" pattern="[0-9]+" required/></label>
+        <label>Lý do sửa mã<input name="reason" maxLength={300} required/></label>
+        <button type="submit" className="button secondary" disabled={saving}>Lưu sửa mã</button>
+        {correctionMessage&&<p role="status">{correctionMessage}</p>}
+      </form>
+    </details>
     {data&&<>
       <p>Tồn mốc kiểm kê {at(data.cutoff)}. Tính giao dịch POS sau hóa đơn <strong>{data.bill}</strong> · {at(data.anchorDate)}.</p>
       <dl className="report-metrics">

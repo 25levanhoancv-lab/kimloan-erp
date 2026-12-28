@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Sửa mã hàng trên báo cáo POS
+
+- Chủ dự án có thể sửa mã hàng theo hóa đơn và số lượng đối soát. Báo cáo bán hàng và tồn POS áp dụng phiếu sửa lưu trong lịch sử, giữ nguyên hóa đơn gốc.
+
 ## Tồn kho song song theo POS
 
 - Thêm báo cáo tồn theo POS cạnh báo cáo kiểm kê. Dùng tồn đợt 2 và hóa đơn KL25122026-011 làm mốc, cập nhật nhập sau kiểm kê và bán ròng sau hóa đơn.

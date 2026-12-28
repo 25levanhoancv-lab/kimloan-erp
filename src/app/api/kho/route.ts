@@ -14,6 +14,8 @@ import { stockTotal } from '../../../lib/stock-total';
 import { salesReport } from '../../../server/sales-report';
 import { posReport, firstPosDay } from '../../../server/pos-report';
 import { posStock } from '../../../server/pos-stock';
+import { correctPosSku } from '../../../server/pos-sku-correction';
+import { readPosState } from '../../../server/pos-proxy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -259,6 +261,12 @@ export async function POST(request: Request) {
     const data = await bounded(request, 300000);
     let input: unknown;
     try { input = await data.json(); } catch { throw new StockError('Dữ liệu gửi lên không đúng định dạng.'); }
-    return await transaction(async client => json(await edit(client, actor, await readAccess(client, actor), record(input))));
+    const body=record(input);
+    if(body.op==='pos-correct-sku'){
+      check(actor.role==='owner','Chỉ chủ dự án được sửa mã hàng trên báo cáo POS.',403);
+      const state=await readPosState();
+      return await transaction(async client=>json(await correctPosSku(client,actor,body,state)));
+    }
+    return await transaction(async client => json(await edit(client, actor, await readAccess(client, actor), body)));
   } catch (error) { return errorResponse(error); }
 }

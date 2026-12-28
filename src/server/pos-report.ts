@@ -3,6 +3,8 @@ import type { Account } from './auth';
 import { readPosState } from './pos-proxy';
 import { check, record, StockError } from './stock-input';
 import { readAccess, need, transaction } from './stock-ledger';
+import type {PosSkuCorrection} from './pos-sku-correction';
+import {database} from './db';
 
 export const firstPosDay = '2026-12-20';
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -19,6 +21,10 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
     'Không tìm được duy nhất hóa đơn bắt đầu đồng bộ tồn trong POS.',409);
   const anchorDate=anchors.length?String(anchors[0].date):null;
   const anchorTime=anchorDate?Date.parse(anchorDate):null;
+  const corrections=new Map((await database().query<{id:string;value:PosSkuCorrection}>(`
+    SELECT entity_id AS id,after_data AS value FROM stock_audit
+    WHERE entity='pos-bill' AND operation='correct-sku' ORDER BY id
+  `)).rows.map(row=>[row.id,row.value]));
   const daily = new Map<string, number>();
   const sales = new Map<string, Sale>();
   const identities = new Set<string>();
@@ -66,6 +72,10 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
         && Number.isSafeInteger(row.qty) && row.qty > 0;
     }));
     if (!valid) { incomplete.add(day); if(includeMetrics)missingCost=true; continue; }
+    const correction=corrections.get(bill.id);
+    const correctedQty=correction&&!bill.exchangeFrom?(bill.items as unknown[]).map(record)
+      .filter(item=>String(item.code).trim().toUpperCase()===correction.from).reduce((total,item)=>total+Number(item.qty),0):0;
+    if(correction&&correctedQty!==correction.quantity)incomplete.add(day);
     for (const [items, direction] of groups) {
       for (const value of items as unknown[]) {
         const item = record(value);
@@ -76,8 +86,10 @@ export async function posReport(from = firstPosDay, to = dayFormat.format(new Da
           if(!Number.isSafeInteger(price)||price<=0)missingCost=true;
           else cost+=BigInt(price)*BigInt(qty)*(direction==='returned'?-1n:1n);
         }
-        const sku = String(item.code).trim().toUpperCase();
-        const name = typeof item.name === 'string' ? item.name : sku;
+        const original = String(item.code).trim().toUpperCase();
+        const corrected=correction&&correctedQty===correction.quantity&&original===correction.from?correction:null;
+        const sku = corrected?.to??original;
+        const name = corrected?.name??(typeof item.name === 'string' ? item.name : sku);
         const size = typeof item.size === 'string' && item.size.trim() && item.size.trim() !== 'Không chọn' ? item.size.trim() : 'Chưa ghi size';
         const key = JSON.stringify([day, sku, size]);
         const row = sales.get(key) ?? {day, sku, name, size, sold:0, returned:0};
