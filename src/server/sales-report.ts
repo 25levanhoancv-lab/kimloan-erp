@@ -8,7 +8,8 @@ type Amount = string|null;
 export type SalesLine = {sku:string;name:string;sold:string;revenue:Amount;cost:Amount;gross:Amount};
 type ManualLine = SalesLine & {id:string;product_id:string;code:string;actor:string;start:Date;end:Date|null;canceled:boolean};
 type ArchiveLine = SalesLine & {id:string;start?:string;manualSaleIds?:string[]};
-type Archive = {code:string;actor:string;stamp:Date|null;date:string|null;recorded:Date;snapshot:{title?:string;openingBefore?:string;items:ArchiveLine[]}};
+type Archive = {code:string;actor:string;stamp:Date|null;date:string|null;recorded:Date;snapshot:{title?:string;openingBefore?:string;items:ArchiveLine[]};
+  supplement:{sku:string;sold:string;cost:string}|null};
 export type SalesRow = {id:string;code:string;source:'inventory'|'manual';period:string;inspection:string|null;actor:string;canceled:boolean;lines:SalesLine[];
   startsOn:string|null;endsOn:string|null;sold:string;revenue:Amount;cost:Amount;gross:Amount};
 
@@ -27,9 +28,13 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   const financial=access('purchase')&&access('cost');
   const archives=(await client.query<Archive>(`
     SELECT coalesce(d.code,a.entity_id) AS code,u.display_name AS actor,a.happened_at AS recorded,
-      coalesce(d.starts_at,notes.stamp::timestamptz) AS stamp,notes.day AS date,a.after_data AS snapshot
+      coalesce(d.starts_at,notes.stamp::timestamptz) AS stamp,notes.day AS date,a.after_data AS snapshot,s.after_data AS supplement
     FROM stock_audit a JOIN users u ON u.id=a.actor_id
     LEFT JOIN stock_documents d ON d.id::text=a.entity_id AND d.kind='count'
+    LEFT JOIN LATERAL (
+      SELECT after_data FROM stock_audit WHERE entity='period-finance' AND operation='supplement'
+        AND entity_id=d.code ORDER BY id DESC LIMIT 1
+    ) s ON $1::boolean
     LEFT JOIN LATERAL (
       SELECT max(x.after_data->>'cutoff') FILTER(WHERE x.operation='date') AS stamp,
         max(x.after_data->>'date') FILTER(WHERE x.operation='date-day') AS day
@@ -37,7 +42,7 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
     ) notes ON true
     WHERE a.entity='period' AND a.operation IN ('close','close-unknown')
     ORDER BY a.id DESC
-  `)).rows;
+  `,[financial])).rows;
   const manual=(await client.query<ManualLine>(`
     SELECT d.id,d.code,u.display_name AS actor,d.starts_at AS start,d.ends_at AS end,d.canceled,
       l.product_id,p.sku,p.name,l.quantity::text AS sold,(l.quantity::numeric*l.unit_price)::text AS revenue,
@@ -84,8 +89,12 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   for(const a of archives) {
     const day=a.stamp?localStockDay(a.stamp.toISOString()):a.date;
     const first=a.snapshot.openingBefore??a.snapshot.items.flatMap(l=>l.start?[l.start]:[]).sort()[0];
-    const lines=a.snapshot.items.filter(l=>BigInt(l.sold)>0n).map(l=>({sku:l.sku,name:l.name,sold:l.sold,revenue:l.revenue,
-      cost:financial?l.cost:null,gross:financial?l.gross:null}));
+    const lines=a.snapshot.items.filter(l=>BigInt(l.sold)>0n).map(l=>{
+      const extra=a.supplement;
+      const cost=financial?(l.cost??(extra?.sku===l.sku&&extra.sold===l.sold?extra.cost:null)):null;
+      return {sku:l.sku,name:l.name,sold:l.sold,revenue:l.revenue,cost,
+        gross:cost!==null&&l.revenue!==null?String(BigInt(l.revenue)-BigInt(cost)):null};
+    });
     add({id:'count:'+a.code,code:a.code,source:'inventory',period:a.snapshot.title??a.code,
       inspection:a.stamp?eventLabel(a.stamp):day?dateLabel(day)+' · Giờ chưa xác định':null,actor:a.actor,canceled:false,lines,
       startsOn:first?localStockDay(first):null,endsOn:day},

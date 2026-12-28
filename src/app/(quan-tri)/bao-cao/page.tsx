@@ -13,6 +13,7 @@ import {PosReportFilter} from './pos-report-filter';
 import {PerformanceFilter} from './performance-filter';
 import {performanceScope} from '../../../lib/business-performance';
 import {InventoryMetrics} from '../inventory-metrics';
+import {PeriodFinanceForm} from './period-finance-form';
 
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currency=(value:string|null)=>value===null?'Chưa xác định':money(value);
@@ -102,6 +103,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
     </section>
     <section className="panel" id="kiem-ke">
       <h2>Báo cáo sau kiểm kê</h2>
+      {inventory.period&&inventory.cost===null&&<PeriodFinanceForm key={inventory.period} period={inventory.period}/>}
       {inventory.period?<><form className="stock-toolbar report-toolbar" action="/bao-cao#kiem-ke" method="get">
         {Object.entries(performanceParams).map(([key,value])=>value&&<input key={key} type="hidden" name={key} value={value}/>)}
         <input type="hidden" name="period" value={scope.period}/>

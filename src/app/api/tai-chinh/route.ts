@@ -4,7 +4,7 @@ import { changeFinance, expenseBreakdown, expenseOverview, financeHistory, finan
 import { check, record, StockError } from '../../../server/stock-input';
 import { xlsx } from '../../../server/stock-xlsx';
 import { need, readAccess, transaction } from '../../../server/stock-ledger';
-import { revenueDashboard,resolveRevenue } from '../../../server/revenue-report';
+import { revenueDashboard,resolveRevenue,supplementPeriodFinance } from '../../../server/revenue-report';
 import { profitReport } from '../../../server/profit-report';
 import { netProfitLabel } from '../../../lib/profit-formula';
 import { syncPosRevenue } from '../../../server/pos-report';
@@ -61,6 +61,7 @@ export async function POST(request: Request) {
     if(body.op==='sync-pos-revenue')return Response.json(await syncPosRevenue(actor));
     if(body.op==='void-expense')return Response.json(await voidExpense(actor,body));
     if(body.op==='resolve-revenue') return Response.json(await transaction(client=>resolveRevenue(client,actor,body)));
+    if(body.op==='supplement-period-finance') return Response.json(await transaction(client=>supplementPeriodFinance(client,actor,body)));
     return Response.json(await changeFinance(actor,body),{headers:{'Cache-Control':'no-store'}});
   } catch(error) { return failure(error); }
 }

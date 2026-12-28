@@ -1,5 +1,13 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Bổ sung tài chính sau chốt kiểm kê
+
+- Chủ dự án có thể ghi doanh thu thực tế và bổ sung giá vốn cho mã còn thiếu. Lưu căn cứ đối soát riêng và giữ bản kiểm kê đã chốt.
+
+## Tính lại tổng số lượng tồn kho
+
+- Thẻ số lượng tồn lấy tổng nhập trừ lượng xuất đã ghi trong sổ kho.
+
 ## 23/12/2026
 
 - Báo cáo sau kiểm kê hiển thị chênh lệch biên lãi gộp với ký hiệu % (lý thuyết trừ thực tế). Giữ nguyên chênh lệch tiền và tỷ lệ hao hụt trên trang Lợi nhuận.
