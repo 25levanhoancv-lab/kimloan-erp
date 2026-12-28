@@ -14,7 +14,9 @@ export function InventoryMetrics({inventory,compact=false,currentOnly=false}:{
   const missing=(codes:string[])=>codes.length>0
     ?'Tổng phần đã xác định · '+codes.length+' mã còn thiếu dữ liệu'+(codes.length<=5?' ('+codes.join(', ')+')':'')+'.'
     :undefined;
-  const balance={label:'Số lượng tồn kho',value:quantity(total.quantity),note:total.warning};
+  const ledgerQuantity=String(BigInt(summary.received)-BigInt(summary.sold));
+  const balance={label:'Số lượng tồn kho',value:quantity(ledgerQuantity),
+    note:'Tổng nhập trừ số lượng xuất đã ghi trong sổ kho.'};
   const metrics:{label:string;value:string;note?:string|null;tone?:string}[]=[
     ...(currentOnly?[]:[
       {label:'Tổng số lượng nhập',value:quantity(summary.received)},
@@ -36,7 +38,9 @@ export function InventoryMetrics({inventory,compact=false,currentOnly=false}:{
       <h2>{label}</h2><strong className={tone}>{value}</strong>{note&&!compact&&<small className="muted">{note}</small>}
     </article>)}
   </div>
-  {compact&&incomplete.length>0&&<p className="muted">Các tổng tồn chỉ gồm phần đã xác định. {incomplete.length} mã thiếu dữ liệu{incomplete.length<=5?' · '+incomplete.join(', '):''}.</p>}
+  {compact&&<p className="muted">{balance.note}</p>}
+  {total.warning&&<p className="muted">Chi tiết theo mã: {total.warning}. Tồn đã xác định: {quantity(total.quantity)}.</p>}
+  {compact&&incomplete.length>0&&<p className="muted">Giá trị tồn chỉ gồm phần đã xác định. {incomplete.length} mã thiếu dữ liệu{incomplete.length<=5?' · '+incomplete.join(', '):''}.</p>}
   {inventory.pendingReceipts.length>0&&<p className="notice">Phiếu đã ghi vào lịch sử nhập, đang chờ đối soát tồn kho · {inventory.pendingReceipts.map(p=>p.code+' ('+quantity(p.quantity)+')').join(', ')}.</p>}
   </>;
 }
