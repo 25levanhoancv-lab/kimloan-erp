@@ -1,5 +1,21 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Tồn theo POS trên Báo cáo tổng
+
+- Hiển thị tồn theo bán hàng POS cùng với tồn sổ sách, dùng chung dữ liệu với phân hệ Hàng tồn và đã bán.
+
+## Tổng hợp tất cả đợt kiểm kê
+
+- Báo cáo sau kiểm kê có chế độ xem tất cả kỳ đã chốt, tổng hợp các nguồn doanh thu đã xác nhận và tính tỷ suất trên số liệu cộng dồn.
+
+## Tên đợt kiểm kê trên báo cáo
+
+- Hiển thị số thứ tự ghi nhận và ngày kiểm kê trong tên kỳ trên các báo cáo, dùng nguyên mã kỳ khi lọc.
+
+## Bộ lọc tuần trước trên Báo cáo tổng
+
+- Báo cáo bán hàng POS có thêm lựa chọn Tuần trước, tính từ thứ Hai đến Chủ nhật theo múi giờ Việt Nam.
+
 ## Sửa mã hàng trên báo cáo POS
 
 - Chủ dự án có thể sửa mã hàng theo hóa đơn và số lượng đối soát. Báo cáo bán hàng và tồn POS áp dụng phiếu sửa lưu trong lịch sử, giữ nguyên hóa đơn gốc.

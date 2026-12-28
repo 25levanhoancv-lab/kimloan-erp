@@ -14,6 +14,7 @@ import {PerformanceFilter} from './performance-filter';
 import {performanceScope} from '../../../lib/business-performance';
 import {InventoryMetrics} from '../inventory-metrics';
 import {PeriodFinanceForm} from './period-finance-form';
+import {PosStockPanel} from '../hang-ton/pos-stock-panel';
 
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currency=(value:string|null)=>value===null?'Chưa xác định':money(value);
@@ -42,7 +43,7 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
       if(error instanceof StockError)return null;
       throw error;
     }),
-    profitReport(undefined,undefined,ky,!ky).catch(error=>{
+    profitReport(undefined,undefined,ky==='all'?undefined:ky,!ky,ky==='all').catch(error=>{
       if(error instanceof StockError && error.status===404)notFound();
       throw error;
     }),
@@ -61,11 +62,12 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
   const top=ranks.filter(row=>row.quantity>0).slice(0,5);
   const all=[...ranks].sort((a,b)=>posSkuOrder.compare(a.sku,b.sku));
   const reportFrom=scope.from??firstPosDay;
+  const inventoryChoice=ky==='all'?'all':inventory.period;
   return <div className="total-report">
     <div className="page-title"><h1>Báo cáo tổng</h1></div>
     <section className="panel">
       <h2>Báo cáo bán hàng POS</h2>
-      <PosReportFilter key={JSON.stringify(scope)} period={scope.period} from={scope.from} to={scope.to} inventory={inventory.period} preserve={performanceParams}/>
+      <PosReportFilter key={JSON.stringify(scope)} period={scope.period} from={scope.from} to={scope.to} inventory={inventoryChoice} preserve={performanceParams}/>
       {scope.invalid?<p className="notice error" role="alert">Hãy chọn khoảng ngày hợp lệ.</p>:
         <p className="muted">{displayDate(reportFrom)} – {displayDate(scope.to)} · Giờ Việt Nam</p>}
       {!scope.invalid&&!pos&&<p className="notice error" role="alert">Chưa tải được số liệu POS. Hãy thử lại.</p>}
@@ -104,15 +106,17 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
     <section className="panel" id="kiem-ke">
       <h2>Báo cáo sau kiểm kê</h2>
       {inventory.period&&inventory.cost===null&&<PeriodFinanceForm key={inventory.period} period={inventory.period}/>}
-      {inventory.period?<><form className="stock-toolbar report-toolbar" action="/bao-cao#kiem-ke" method="get">
+      {inventory.options.length>0?<><form className="stock-toolbar report-toolbar" action="/bao-cao#kiem-ke" method="get">
         {Object.entries(performanceParams).map(([key,value])=>value&&<input key={key} type="hidden" name={key} value={value}/>)}
         <input type="hidden" name="period" value={scope.period}/>
         {scope.period==='custom'&&<><input type="hidden" name="tu" value={scope.from}/><input type="hidden" name="den" value={scope.to}/></>}
-        <label>Đợt kiểm kê<select name="ky" defaultValue={inventory.period}>
+        <label>Đợt kiểm kê<select name="ky" defaultValue={inventoryChoice}>
+          <option value="all">Tất cả đợt kiểm kê</option>
           {inventory.options.map(option=><option key={option.id} value={option.id.slice(6)}>{option.title}</option>)}
         </select></label>
         <button type="submit" className="button secondary">Xem đợt kiểm kê</button>
       </form>
+      {ky==='all'&&inventory.revenue===null&&<p className="muted">Có kỳ chưa xác nhận doanh thu thực tế nên chưa đủ dữ liệu tính tổng doanh thu thực tế.</p>}
       <div className="report-inventory-groups">
         <section>
           <h3>Lý thuyết</h3>
@@ -145,13 +149,14 @@ export default async function Reports({searchParams}:{searchParams:Promise<{
     </section>
     <section className="panel" id="ton-kho">
       <h2>Quản lý tồn kho</h2>
-      <h3>Tồn kho hiện tại</h3>
+      <h3>Tồn kho sổ sách theo kiểm kê</h3>
       <p className="muted">Số liệu tồn sổ sách theo các biến động đã ghi nhận đến hiện tại.</p>
       <InventoryMetrics inventory={stock} currentOnly/>
+      <PosStockPanel summaryOnly/>
     </section>
     <section className="panel" id="hieu-qua">
       <h2>Hiệu quả kinh doanh</h2>
-      <PerformanceFilter key={JSON.stringify(performanceRange)} scope={performanceRange} periods={inventory.options} preserve={{period,tu,den,ky:inventory.period}}/>
+      <PerformanceFilter key={JSON.stringify(performanceRange)} scope={performanceRange} periods={inventory.options} preserve={{period,tu,den,ky:inventoryChoice}}/>
       {!performance?<p className="notice error" role="alert">Hãy chọn khoảng thời gian hoặc đợt kiểm kê hợp lệ.</p>:<>
         <p className="muted">
           {performance.from&&performance.to?displayDate(performance.from)+' – '+displayDate(performance.to):

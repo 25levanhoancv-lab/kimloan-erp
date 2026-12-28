@@ -10,7 +10,7 @@ type PosStock={
   totals:{base:string;received:string;sold:string;quantity:string};
 };
 
-export function PosStockPanel(){
+export function PosStockPanel({summaryOnly=false}:{summaryOnly?:boolean}){
   const [data,setData]=useState<PosStock|null>(null);
   const [error,setError]=useState('');
   const [search,setSearch]=useState('');
@@ -53,15 +53,15 @@ export function PosStockPanel(){
   const rows=data?.rows.filter(row=>[row.sku,row.name].some(value=>value.toLocaleLowerCase('vi-VN').includes(needle)))??[];
   const partial=data&&Boolean(data.incomplete.length||data.unmatched.length||data.rows.some(row=>row.quantity===null));
 
-  return <section className="panel" aria-label="Tồn kho và bán hàng theo POS">
-    <h2>Tồn kho và bán hàng theo POS</h2>
+  return <section className={summaryOnly?undefined:'panel'} aria-label="Tồn kho và bán hàng theo POS">
+    {summaryOnly?<h3>Tồn kho theo bán hàng POS</h3>:<h2>Tồn kho và bán hàng theo POS</h2>}
     {error&&<p role="alert">{error}{data?' Đang hiển thị lần tải thành công gần nhất.':''}</p>}
     {!data&&!error&&<p role="status">Đang tải số liệu POS…</p>}
     <div className="stock-toolbar">
-      <label>Tìm mã hoặc tên<input value={search} onChange={event=>setSearch(event.target.value)}/></label>
+      {!summaryOnly&&<label>Tìm mã hoặc tên<input value={search} onChange={event=>setSearch(event.target.value)}/></label>}
       <button className="button secondary" type="button" onClick={()=>setRevision(value=>value+1)}>Làm mới số liệu POS</button>
     </div>
-    <details>
+    {!summaryOnly&&<details>
       <summary>Sửa mã hàng đã bán</summary>
       <p>Chuyển toàn bộ số lượng của mã cũ trên các hóa đơn được chọn. Báo cáo giữ nguyên size và số tiền đã thu.</p>
       <form className="stock-toolbar" onSubmit={correct}>
@@ -73,7 +73,7 @@ export function PosStockPanel(){
         <button type="submit" className="button secondary" disabled={saving}>Lưu sửa mã</button>
         {correctionMessage&&<p role="status">{correctionMessage}</p>}
       </form>
-    </details>
+    </details>}
     {data&&<>
       <p>Tồn mốc kiểm kê {at(data.cutoff)}. Tính giao dịch POS sau hóa đơn <strong>{data.bill}</strong> · {at(data.anchorDate)}.</p>
       <dl className="report-metrics">
@@ -86,14 +86,14 @@ export function PosStockPanel(){
         {data.incomplete.length>0&&' Ngày có hóa đơn thiếu chi tiết: '+data.incomplete.join(', ')+'.'}
         {data.unmatched.length>0&&' Mã POS chưa khớp danh mục: '+data.unmatched.join(', ')+'.'}</p>}
       {data.rows.some(row=>row.quantity!==null&&BigInt(row.quantity)<0n)&&<p role="status">Có mã tồn âm cần đối soát.</p>}
-      <div className="table-scroll"><table>
+      {!summaryOnly&&<><div className="table-scroll"><table>
         <thead><tr><th>STT</th><th>Mã hàng</th><th>Sản phẩm</th><th>Tồn kiểm kê</th><th>Nhập sau kiểm kê</th><th>Bán ròng POS</th><th>Tồn theo POS</th></tr></thead>
         <tbody>{rows.map((row,index)=><tr key={row.sku}>
           <td>{index+1}</td><td>{row.sku}</td><td>{row.name}</td><td>{fmt(row.base)}</td><td>{fmt(row.received)}</td>
           <td>{fmt(row.sold)}</td><td><strong>{fmt(row.quantity)}</strong></td>
         </tr>)}</tbody>
       </table></div>
-      {!rows.length&&<p>Không có mã hàng khớp bộ lọc.</p>}
+      {!rows.length&&<p>Không có mã hàng khớp bộ lọc.</p>}</>}
     </>}
   </section>;
 }

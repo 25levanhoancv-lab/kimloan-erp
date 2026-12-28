@@ -86,6 +86,11 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
     if(needle&&![row.code,row.period,row.actor,...row.lines.flatMap(l=>[l.sku,l.name])].some(v=>v.toLocaleLowerCase('vi-VN').includes(needle)))return;
     entries.push({row:{...row,...amounts(row.lines)},sort,day,start,end});
   };
+  const inventoryTitles=new Map(archives.map((archive,index)=>{
+    const day=archive.stamp?localStockDay(archive.stamp.toISOString()):archive.date;
+    const title='Đợt kiểm kê '+(archives.length-index);
+    return [archive.code,day?title+' - '+dateLabel(day):title] as const;
+  }));
   for(const a of archives) {
     const day=a.stamp?localStockDay(a.stamp.toISOString()):a.date;
     const first=a.snapshot.openingBefore??a.snapshot.items.flatMap(l=>l.start?[l.start]:[]).sort()[0];
@@ -95,7 +100,7 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
       return {sku:l.sku,name:l.name,sold:l.sold,revenue:l.revenue,cost,
         gross:cost!==null&&l.revenue!==null?String(BigInt(l.revenue)-BigInt(cost)):null};
     });
-    add({id:'count:'+a.code,code:a.code,source:'inventory',period:a.snapshot.title??a.code,
+    add({id:'count:'+a.code,code:a.code,source:'inventory',period:inventoryTitles.get(a.code)!,
       inspection:a.stamp?eventLabel(a.stamp):day?dateLabel(day)+' · Giờ chưa xác định':null,actor:a.actor,canceled:false,lines,
       startsOn:first?localStockDay(first):null,endsOn:day},
       a.stamp?.valueOf()??(day?Date.parse(day):a.recorded.valueOf()),day);
@@ -116,6 +121,6 @@ export async function salesReport(client:PoolClient,access:Access,query:URLSearc
   }
   entries.sort((a,b)=>b.sort-a.sort||a.row.code.localeCompare(b.row.code));
   return {items:(exportAll?entries:entries.slice((f.page-1)*20,f.page*20)).map(e=>e.row),
-    periods:archives.map(a=>({id:'count:'+a.code,title:a.snapshot.title??a.code})),
+    periods:archives.map(a=>({id:'count:'+a.code,title:inventoryTitles.get(a.code)!})),
     total:entries.length,summary:amounts(entries.filter(e=>!e.row.canceled).flatMap(e=>e.row.lines))};
 }

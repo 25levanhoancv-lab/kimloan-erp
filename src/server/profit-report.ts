@@ -7,7 +7,7 @@ import { check,moment } from './stock-input';
 import { confirmedRevenue } from './revenue-report';
 import { includesInventoryDay } from '../lib/business-performance';
 
-type Scope={period?:string;from?:string;to?:string;latest?:boolean};
+type Scope={period?:string;from?:string;to?:string;latest?:boolean;allClosed?:boolean};
 const date=(x:string)=>moment(x+'T00:00').slice(0,10);
 const allAccess:Access=()=>true;
 const initialExpensePeriod='count:KIEM-KE-DOT-1';
@@ -19,7 +19,7 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
   if(from)date(from);if(to)date(to);
   check(!from||!to||from<=to,'Khoảng ngày không hợp lệ.');
   const sales=await salesReport(client,allAccess,new URLSearchParams(),true);
-  const valid=sales.items.filter(row=>!row.canceled);
+  const valid=sales.items.filter(row=>!row.canceled&&(!scope.allClosed||row.source==='inventory'));
   const selected=scope.period?valid.find(row=>row.id==='count:'+scope.period):
     scope.latest?valid.find(row=>row.source==='inventory'):null;
   check(!scope.period||selected,'Không tìm thấy kỳ kiểm kê.',404);
@@ -64,7 +64,11 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
       AND ($2::date IS NULL OR entry_date <= $2)
       AND NOT EXISTS (SELECT 1 FROM finance_period_revenue p WHERE p.period_ref=ANY($3)
         AND d.entry_date BETWEEN p.starts_on AND p.ends_on)`,[from,to,matches.map(r=>r.ref)])).rows[0].amount;
-  const revenue=exact?(exact.resolution==='daily'?exact.daily:exact.amount)
+  const revenue=scope.allClosed?sum(valid.map(row=>{
+    const entry=confirmed.find(value=>value.ref===row.code);
+    if(!entry||(!entry.resolution&&entry.daily!==null&&entry.daily!==entry.amount))return null;
+    return entry.resolution==='daily'?entry.daily:entry.amount;
+  })):exact?(exact.resolution==='daily'?exact.daily:exact.amount)
     :usable&&!partialRevenue&&!conflictingRevenue?sum([daily,...matches.map(x=>x.amount)].filter(x=>x!==null)):null;
   // An empty set of recorded deductions leaves the gross result intact; it does not assert actual expenses were zero.
   const formula=profitFormula({sale,cost,revenue,expenses:usable?expenses??'0':null});
@@ -80,8 +84,8 @@ export async function computeProfit(client:PoolClient,scope:Scope) {
     options:sales.periods,scopeLabel:selected?.period??(cumulative?'Lũy kế toàn bộ':(from??'…')+' – '+(to??'…'))};
 }
 
-export async function profitReport(from?:string,to?:string,period?:string,latest=false) {
-  return transaction(client=>computeProfit(client,{from,to,period,latest}));
+export async function profitReport(from?:string,to?:string,period?:string,latest=false,allClosed=false) {
+  return transaction(client=>computeProfit(client,{from,to,period,latest,allClosed}));
 }
 
 export function businessPerformance(scope:{from?:string;to:string;period?:string}) {
