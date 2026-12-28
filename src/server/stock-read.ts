@@ -4,6 +4,7 @@ import type { Account } from './auth';
 import { check, identifier, moment, permissions, text, type Kind } from './stock-input';
 import { movements, need, opening, stockSummary, type Access, type Item } from './stock-ledger';
 import { skuOrder } from './sku-order';
+import {inventoryValuation} from '../lib/inventory-valuation';
 
 export const views = ['inventory', 'receipts', 'sales', 'counts'] as const;
 export type View = typeof views[number];
@@ -36,7 +37,7 @@ type InventoryRow = Item & {
   purchasePrice:string|null;retailPrice:string|null;retailValue:string|null;
 };
 
-async function allInventory(client: PoolClient, search: string, valuationVisible: boolean, retailVisible=false) {
+export async function allInventory(client: PoolClient, search: string, valuationVisible: boolean, retailVisible=false) {
   const rows = (await client.query<InventoryRow>(`
     WITH untimed AS (
       SELECT (item->>'id')::bigint AS product_id,(item->>'sold')::bigint AS sold
@@ -105,12 +106,7 @@ export async function inventory(client: PoolClient, access: Access, search: stri
   }
   const complete = rows.length > 0 && rows.every(item => item.quantity != null);
   const unknownSkus=rows.filter(item=>item.quantity===null).map(item=>item.sku);
-  const valued=rows.filter(item=>item.inventoryValue!==null);
-  const inventoryValue=valued.length?String(valued.reduce((sum,item)=>sum+BigInt(item.inventoryValue!),0n)):null;
-  const retailRows=rows.filter(item=>item.retailValue!==null);
-  const pairedRows=retailRows.filter(item=>item.inventoryValue!==null);
-  const retailValue=retailRows.length?String(retailRows.reduce((sum,item)=>sum+BigInt(item.retailValue!),0n)):null;
-  const potentialGross=pairedRows.length?String(pairedRows.reduce((sum,item)=>sum+BigInt(item.retailValue!)-BigInt(item.inventoryValue!),0n)):null;
+  const valuation=inventoryValuation(rows);
   const clock = (await client.query('SELECT opened_at,version FROM warehouse_clock')).rows[0] ?? null;
   const historicalOpening = (await client.query<{before_day:string}>(`
     SELECT to_char((after_data->>'openingBefore')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS before_day
@@ -126,10 +122,7 @@ export async function inventory(client: PoolClient, access: Access, search: stri
     clock,historicalOpening,pendingReceipts,valuationVisible,retailVisible,total: rows.length, page, items: exportAll ? rows : rows.slice((page - 1) * 20, page * 20),
     summary: { received: String(summary.received), sold: String(summary.sold), up: String(summary.up), down: String(summary.down),
       knownQuantity: String(summary.quantity), unknownCount: unknownSkus.length,unknownSkus,
-      quantity: complete ? String(summary.quantity) : null,inventoryValue,unknownValueCount:rows.length-valued.length,
-      retailValue,potentialGross,unknownRetailSkus:rows.filter(item=>item.retailValue===null).map(item=>item.sku),
-      unknownGrossSkus:rows.filter(item=>item.retailValue===null||item.inventoryValue===null).map(item=>item.sku),
-      unknownPurchaseSkus:rows.filter(item=>item.inventoryValue===null).map(item=>item.sku) },
+      quantity: complete ? String(summary.quantity) : null,...valuation,unknownValueCount:valuation.unknownPurchaseSkus.length },
   };
 }
 

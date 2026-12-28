@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Giá trị hàng tồn theo POS
+
+- Thêm giá trị theo giá nhập, giá bán và lợi nhuận gộp tiềm năng theo số lượng tồn POS. Dùng chung quy tắc giá sổ kho và hiển thị những mã chưa định giá được.
+
 ## Tồn theo POS trên Báo cáo tổng
 
 - Hiển thị tồn theo bán hàng POS cùng với tồn sổ sách, dùng chung dữ liệu với phân hệ Hàng tồn và đã bán.

@@ -1,13 +1,15 @@
 'use client';
 
 import {useEffect,useState,type FormEvent} from 'react';
-import {at,fmt,stockApi} from './stock-browser';
+import {at,fmt,money,stockApi} from './stock-browser';
+import type {inventoryValuation} from '../../../lib/inventory-valuation';
 
 type PosStock={
   period:string;bill:string;anchorDate:string;cutoff:string;
   rows:{sku:string;name:string;base:string|null;received:string;sold:string;quantity:string|null}[];
   incomplete:string[];unmatched:string[];
   totals:{base:string;received:string;sold:string;quantity:string};
+  valuation:ReturnType<typeof inventoryValuation>;
 };
 
 export function PosStockPanel({summaryOnly=false}:{summaryOnly?:boolean}){
@@ -82,6 +84,19 @@ export function PosStockPanel({summaryOnly=false}:{summaryOnly?:boolean}){
         <div><dt>Bán ròng qua POS sau mốc</dt><dd>{fmt(data.totals.sold)}</dd></div>
         <div><dt>{partial?'Tồn POS đã đối chiếu':'Tồn theo POS'}</dt><dd>{fmt(data.totals.quantity)}</dd></div>
       </dl>
+      <div className="inventory-metrics" aria-label="Giá trị tồn kho POS">
+        {([
+          ['Giá trị hàng tồn theo giá nhập',data.valuation.inventoryValue,data.valuation.unknownPurchaseSkus,''],
+          ['Giá trị hàng tồn theo giá bán',data.valuation.retailValue,data.valuation.unknownRetailSkus,'stock-metric-positive'],
+          ['Lợi nhuận gộp tiềm năng từ hàng tồn',data.valuation.potentialGross,data.valuation.unknownGrossSkus,
+            data.valuation.potentialGross!==null&&BigInt(data.valuation.potentialGross)<0n?'stock-metric-negative':'stock-metric-positive'],
+        ] as const).map(([label,value,missing,tone])=><article className="panel dashboard-card" key={label}>
+          <h2>{label}</h2>
+          <strong className={tone}>{money(value)}</strong>
+          {missing.length>0&&<small className="muted">Phần đã xác định · {missing.length} mã cần đối soát
+            {missing.length<=5?' ('+missing.join(', ')+')':''}.</small>}
+        </article>)}
+      </div>
       {partial&&<p role="status">Số liệu còn thiếu mốc tồn hoặc chi tiết giao dịch.
         {data.incomplete.length>0&&' Ngày có hóa đơn thiếu chi tiết: '+data.incomplete.join(', ')+'.'}
         {data.unmatched.length>0&&' Mã POS chưa khớp danh mục: '+data.unmatched.join(', ')+'.'}</p>}
