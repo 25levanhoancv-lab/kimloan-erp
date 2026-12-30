@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Thông báo tự động khi lưu đơn POS
+
+- Nhận diện hóa đơn mới từ lịch sử POS khi quầy thiếu tín hiệu thông báo và chỉ gửi sau khi lưu thành công.
+
 ## Giá trị hàng tồn theo POS
 
 - Thêm giá trị theo giá nhập, giá bán và lợi nhuận gộp tiềm năng theo số lượng tồn POS. Dùng chung quy tắc giá sổ kho và hiển thị những mã chưa định giá được.

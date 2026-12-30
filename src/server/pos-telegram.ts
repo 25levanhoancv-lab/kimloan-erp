@@ -40,6 +40,21 @@ export function posTelegramMessage(body:string,id:string,now=Date.now()) {
   }catch{return null;}
 }
 
+export function newPosOrderId(previous:unknown,body:string) {
+  try {
+    const before=previous as {h?:unknown[];rev?:number};
+    const next=JSON.parse(body);
+    if(!Array.isArray(before?.h)||!Array.isArray(next.h)||!Number.isSafeInteger(before.rev)||
+      before.rev!==next.rev||next.h.length!==before.h.length+1)return null;
+    const id=next.h[0]?.id;
+    if(typeof id!=='string'||!before.h.every((bill,index)=>{
+      const prior=bill as {id?:string}|null;
+      return prior?.id&&prior.id!==id&&prior.id===next.h[index+1]?.id;
+    }))return null;
+    return id;
+  }catch{return null;}
+}
+
 export function posTelegramConfig() {
   const token=process.env.POS_TELEGRAM_BOT_TOKEN;
   const chat=process.env.POS_TELEGRAM_GROUP_ID;

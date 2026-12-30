@@ -7,7 +7,7 @@ import {addCheckoutSizes} from './pos-checkout-sizes';
 import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
 import {addPosExchangeLayout} from './pos-exchange-layout';
-import {markPosCheckout,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
+import {markPosCheckout,newPosOrderId,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
 import {staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
@@ -112,8 +112,12 @@ async function relay(req:Request) {
   let body=write?Buffer.from(await req.arrayBuffer()):undefined;
   if(body && body.length>20971520) return fail(413);
   try {
+    const orderId=req.headers.get('x-pos-new-order');
+    const notification=write&&path==='/api/state'&&body?posTelegramConfig():null;
+    let previous:unknown;
     if(actor.role==='staff'&&path==='/api/state'){
       const state=await readPosState() as SharedPosState;
+      previous=state;
       if(!Array.isArray(state.h)||!Array.isArray(state.p)||!Number.isSafeInteger(state.rev))return fail(502);
       if(!write)return Response.json(staffView(state),{headers});
       try{
@@ -122,6 +126,10 @@ async function relay(req:Request) {
         if(submitted?.rev!==state.rev)return fail(409);
         body=Buffer.from(JSON.stringify(staffSave(state,submitted,actor.display_name)));
       }catch{return fail(403);}
+    }
+    if(notification&&!orderId&&previous===undefined){
+      try{previous=await readPosState();}
+      catch{console.warn('Telegram POS: chưa đối chiếu được đơn mới.');}
     }
     const upstream=await requestPos(path,req.method,body);
     if(upstream.status===503) return fail(503);
@@ -136,11 +144,11 @@ async function relay(req:Request) {
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }
     if(!upstream.headers.get('content-type')?.includes('application/json')) return fail(502);
-    const orderId=req.headers.get('x-pos-new-order');
-    if(upstream.status===200&&path==='/api/state'&&body&&orderId){
-      const config=posTelegramConfig();
-      const message=config?posTelegramMessage(body.toString('utf8'),orderId):null;
-      if(config&&message)after(async()=>{await sendPosTelegram(config,message);});
+    if(upstream.status===200&&notification&&body){
+      const payload=body.toString('utf8');
+      const id=orderId||newPosOrderId(previous,payload);
+      const message=id?posTelegramMessage(payload,id):null;
+      if(message)after(async()=>{await sendPosTelegram(notification,message);});
     }
     return new Response(upstream.body,{status:upstream.status,headers:{...headers,'Content-Type':'application/json'}});
   } catch {return fail(502);}
