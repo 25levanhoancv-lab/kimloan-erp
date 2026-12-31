@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Giới hạn hủy hóa đơn POS
+
+- Tài khoản nhân viên không còn quyền hủy hoặc hoàn hóa đơn đã lưu. Chủ dự án tiếp tục xử lý hủy qua quầy quản trị.
+
 ## Ghi lệnh in POS theo từng hóa đơn
 
 - Quầy nhân viên ghi lệnh in riêng cho hóa đơn đang mở. Máy chủ tự tiếp nhận theo phiên bản lịch sử mới nhất và thử lại khi quầy khác vừa lưu.

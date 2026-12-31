@@ -5,7 +5,7 @@ type Row=Record<string,unknown>;
 type Item=Row & {code:string;price:number;qty:number;size:string};
 type Bill=Row & {id:string;items:Item[]};
 export type SharedPosState={rev:number;p:Item[];h:Bill[];ops?:Row};
-const editableBillFields=['status','reason','reversedAt','refundAmount','exchangeTo','printRequests'];
+const editableBillFields=['status','reason','reversedAt','exchangeTo','printRequests'];
 const object=(value:unknown):value is Row=>!!value&&typeof value==='object'&&!Array.isArray(value);
 
 function stripCost(value:unknown):unknown{
@@ -103,7 +103,8 @@ export function staffSave(before:SharedPosState,input:SharedPosState,staff:strin
         }
         patch[key]=bill[key];
       }
-      if(patch.status!==undefined&&(stored.original.status||!['cancel','refund','exchanged'].includes(String(patch.status))))throw Error('status');
+      if('status' in patch&&(stored.original.status||patch.status!=='exchanged'))throw Error('status');
+      if(('reason' in patch||'reversedAt' in patch||'exchangeTo' in patch)&&patch.status!=='exchanged')throw Error('status');
       if(patch.printRequests!==undefined&&(!Array.isArray(patch.printRequests)||patch.printRequests.some(date=>typeof date!=='string')))throw Error('print');
       if(patch.status==='exchanged'&&!input.h.some(row=>row.short===patch.exchangeTo&&row.exchangeFrom===(stored.original.short||bill.id)))throw Error('missing exchange');
       return {...stored.original,...patch};
@@ -144,6 +145,7 @@ export function staffDesk(html:string){
   const locks=String.raw`<style>
 body>nav button:disabled { opacity:.45; cursor:not-allowed; }
 #catalog,#overview { display:none !important }
+button[onclick^="reverseBill("] { display:none !important }
 </style><script>
 (() => {
   const original=tab;
