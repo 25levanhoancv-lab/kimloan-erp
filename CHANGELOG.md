@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Ghi lệnh in POS theo từng hóa đơn
+
+- Quầy nhân viên ghi lệnh in riêng cho hóa đơn đang mở. Máy chủ tự tiếp nhận theo phiên bản lịch sử mới nhất và thử lại khi quầy khác vừa lưu.
+
 ## Khắc phục lỗi in ngay sau khi lưu đơn nhân viên
 
 - Bỏ qua tên nhân viên cũ do quầy gửi lại khi cập nhật hóa đơn, giữ tên đã lưu phía máy chủ và tiếp tục kiểm tra các trường còn lại.

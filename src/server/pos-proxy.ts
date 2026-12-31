@@ -104,7 +104,7 @@ async function relay(req:Request) {
   if(write) {
     if(!hasSameOrigin(req.headers)||req.headers.get('x-pos')!=='1'||
         !/^application\/json(?:;|$)/i.test(req.headers.get('content-type')||'')||
-        !['/api/state','/api/printer','/api/print-jobs'].includes(path)) return fail(403);
+        !['/api/state','/api/printer','/api/print-jobs','/api/record-print'].includes(path)) return fail(403);
   } else if(req.method!=='GET'||!/^\/$|^\/api\/(state|agent-status|printer|print-jobs\/[a-f0-9]{32})$/.test(path)) return fail(404);
   const actor=await currentUser();
   if(!actor||actor.role==='manager') return fail(403);
@@ -112,6 +112,31 @@ async function relay(req:Request) {
   let body=write?Buffer.from(await req.arrayBuffer()):undefined;
   if(body && body.length>20971520) return fail(413);
   try {
+    if(path==='/api/record-print'){
+      if(actor.role!=='staff'||!body||body.length>1024)return fail(403);
+      const {id,requestedAt}=JSON.parse(body.toString('utf8'));
+      if(typeof id!=='string'||!id||id.length>100||typeof requestedAt!=='string'||
+        !Number.isFinite(Date.parse(requestedAt))||Math.abs(Date.now()-Date.parse(requestedAt))>120000)return fail(400);
+      for(let attempt=0;attempt<3;attempt++){
+        const state=await readPosState() as SharedPosState;
+        if(!Array.isArray(state.h)||!Number.isSafeInteger(state.rev))return fail(502);
+        const bill=state.h.find(row=>row.id===id);
+        if(!bill)return fail(404);
+        const prior=bill.printRequests??[];
+        if(!Array.isArray(prior)||prior.some(value=>typeof value!=='string'))return fail(502);
+        if(prior.includes(requestedAt))return Response.json(staffView(state),{headers});
+        const requests=[...prior,requestedAt];
+        const next={...state,h:state.h.map(row=>row.id===id?{...row,printRequests:requests}:row)};
+        const response=await requestPos('/api/state','POST',Buffer.from(JSON.stringify(next)));
+        if(response.status===409)continue;
+        if(!response.ok)return fail(502);
+        const saved=await response.json();
+        if(!Number.isSafeInteger(saved.rev)||saved.rev<=state.rev)return fail(502);
+        return Response.json(staffView({...next,rev:saved.rev}),{headers});
+      }
+      console.warn('POS nhân viên: xung đột khi ghi lệnh in riêng.');
+      return fail(409);
+    }
     const orderId=req.headers.get('x-pos-new-order');
     const notification=write&&path==='/api/state'&&body?posTelegramConfig():null;
     let previous:unknown;

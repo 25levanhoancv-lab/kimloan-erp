@@ -166,7 +166,31 @@ body>nav button:disabled { opacity:.45; cursor:not-allowed; }
     /rev=api\('POST',\{rev,p,h,ops\}(,newOrderId)?\)\.rev/,
     (_match,orderArg:string|undefined)=>`const committed=api('POST',{rev,p,h,ops}${orderArg??''});rev=committed.rev;if(committed.erpStaffState){h=committed.erpStaffState.h;p=committed.erpStaffState.p;ops=committed.erpStaffState.ops}`,
   );
-  return /<\/body\s*>/i.test(withSync)
-    ?withSync.replace(/<\/body\s*>/i,()=>locks+'</body>')
-    :withSync+locks;
+  const printSave="if(currentBill.id!=='TEST'){let b=h.find(x=>x.id===currentBill.id);if(b){let old=b.printRequests||[];b.printRequests=[...old,new Date().toISOString()];try{persist()}catch(e){b.printRequests=old;return}}}";
+  const withPrint=withSync.replace('function printBill(){if(!currentBill)return;'+printSave,()=>`async function printBill(){
+    if(!currentBill||printBill.pending)return;
+    const selected=currentBill;
+    if(selected.id!=='TEST'){
+      printBill.pending=true;
+      try{
+        const requestedAt=new Date().toISOString();
+        const result=await fetch('/api/quay?path=/api/record-print',{
+          method:'POST',headers:{'Content-Type':'application/json','X-POS':'1'},
+          body:JSON.stringify({id:selected.id,requestedAt})
+        });
+        if(!result.ok)throw Error('print');
+        const saved=await result.json();
+        if(currentBill!==selected||!$('modal').open)return;
+        if(saved.rev>=rev){
+          rev=saved.rev;
+          h=saved.h;
+          p=saved.p;
+          ops=saved.ops;
+        }
+      }catch{alert('Chưa ghi nhận được lệnh in. Hãy bấm In lại.');return;}
+      finally{printBill.pending=false;}
+    }`);
+  return /<\/body\s*>/i.test(withPrint)
+    ?withPrint.replace(/<\/body\s*>/i,()=>locks+'</body>')
+    :withPrint+locks;
 }
