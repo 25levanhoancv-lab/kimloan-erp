@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Chẩn đoán lỗi hóa đơn bị khóa trên POS
+
+- Ghi tên trường gây từ chối lưu đối với tài khoản nhân viên, giữ nội dung hóa đơn ngoài nhật ký.
+
 ## Ghi nhận lệnh in khi quầy POS vừa được cập nhật
 
 - Cho phép đồng bộ thêm lệnh in của nhân viên vào lịch sử mới nhất sau khi kiểm tra phiếu gốc, kèm nhật ký phân biệt lỗi dữ liệu và xung đột khi lưu.

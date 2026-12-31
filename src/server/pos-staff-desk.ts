@@ -91,7 +91,12 @@ export function staffSave(before:SharedPosState,input:SharedPosState,staff:strin
       const patch:Row={};
       for(const key of changed){
         if(isDeepStrictEqual(bill[key],stored.visible[key]))continue;
-        if(!editableBillFields.includes(key))throw Error('locked');
+        if(!editableBillFields.includes(key)){
+          // Chỉ ghi tên trường, không ghi giá trị hóa đơn.
+          const field=/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key)?key:'unknown';
+          console.warn('POS nhân viên: trường hóa đơn bị khóa (%s).',field);
+          throw Error('locked');
+        }
         patch[key]=bill[key];
       }
       if(patch.status!==undefined&&(stored.original.status||!['cancel','refund','exchanged'].includes(String(patch.status))))throw Error('status');
