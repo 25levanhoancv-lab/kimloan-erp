@@ -47,9 +47,11 @@ export function mergeStaffPrint(before:SharedPosState,input:SharedPosState){
     const saved=current.get(bill.id);
     if(!saved)return null;
     if(isDeepStrictEqual(saved,bill))continue;
-    const {printRequests:latest,...savedBill}=saved;
-    const {printRequests:incoming,...incomingBill}=bill;
-    if(change||!isDeepStrictEqual(savedBill,incomingBill)||!Array.isArray(incoming)||
+    const {printRequests:latest,staff:_savedStaff,...savedBill}=saved;
+    const {printRequests:incoming,staff:_incomingStaff,...incomingBill}=bill;
+    if(!isDeepStrictEqual(savedBill,incomingBill))return null;
+    if(isDeepStrictEqual(latest,incoming))continue;
+    if(change||!Array.isArray(incoming)||
       !incoming.length||!incoming.every(request=>typeof request==='string'))return null;
     if(latest!==undefined&&(!Array.isArray(latest)||!latest.every(request=>typeof request==='string')))return null;
     const known:string[]=Array.isArray(latest)?latest:[];
@@ -90,6 +92,8 @@ export function staffSave(before:SharedPosState,input:SharedPosState,staff:strin
       const changed=new Set([...Object.keys(bill),...Object.keys(stored.visible)]);
       const patch:Row={};
       for(const key of changed){
+        // Tên do máy chủ xác định lúc tạo đơn; quầy có thể vẫn giữ tên đã chọn.
+        if(key==='staff')continue;
         if(isDeepStrictEqual(bill[key],stored.visible[key]))continue;
         if(!editableBillFields.includes(key)){
           // Chỉ ghi tên trường, không ghi giá trị hóa đơn.

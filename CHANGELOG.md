@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Khắc phục lỗi in ngay sau khi lưu đơn nhân viên
+
+- Bỏ qua tên nhân viên cũ do quầy gửi lại khi cập nhật hóa đơn, giữ tên đã lưu phía máy chủ và tiếp tục kiểm tra các trường còn lại.
+
 ## Chẩn đoán lỗi hóa đơn bị khóa trên POS
 
 - Ghi tên trường gây từ chối lưu đối với tài khoản nhân viên, giữ nội dung hóa đơn ngoài nhật ký.
