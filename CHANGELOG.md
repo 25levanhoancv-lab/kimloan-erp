@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Ghi nhận lệnh in khi quầy POS vừa được cập nhật
+
+- Cho phép đồng bộ thêm lệnh in của nhân viên vào lịch sử mới nhất sau khi kiểm tra phiếu gốc, kèm nhật ký phân biệt lỗi dữ liệu và xung đột khi lưu.
+
 ## Lưu đơn nhân viên khi nhiều quầy cùng bán
 
 - Đối chiếu đơn mới với lịch sử vừa cập nhật, thử lưu lại một lần khi đủ điều kiện và trả về lịch sử mới để quầy tiếp tục mở hóa đơn.

@@ -34,6 +34,36 @@ export function mergeStaffCheckout(before:SharedPosState,input:SharedPosState){
   return {...input,rev:before.rev,h:[head,...visible.h]};
 }
 
+export function mergeStaffPrint(before:SharedPosState,input:SharedPosState){
+  if(!Number.isSafeInteger(input.rev)||input.rev>=before.rev||!Array.isArray(input.h))return null;
+  const visible=staffView(before);
+  if(!isDeepStrictEqual(input.p,visible.p)||!isDeepStrictEqual(input.ops?.heldOrders??[],visible.ops.heldOrders))return null;
+  const current=new Map(visible.h.map(bill=>[bill.id,bill]));
+  const seen=new Set<string>();
+  let change:{id:string;requests:string[]}|undefined;
+  for(const bill of input.h){
+    if(!bill?.id||seen.has(bill.id))return null;
+    seen.add(bill.id);
+    const saved=current.get(bill.id);
+    if(!saved)return null;
+    if(isDeepStrictEqual(saved,bill))continue;
+    const {printRequests:latest,...savedBill}=saved;
+    const {printRequests:incoming,...incomingBill}=bill;
+    if(change||!isDeepStrictEqual(savedBill,incomingBill)||!Array.isArray(incoming)||
+      !incoming.length||!incoming.every(request=>typeof request==='string'))return null;
+    if(latest!==undefined&&(!Array.isArray(latest)||!latest.every(request=>typeof request==='string')))return null;
+    const known:string[]=Array.isArray(latest)?latest:[];
+    const older=incoming.slice(0,-1);
+    if(!older.every((request,index)=>request===known[index]))return null;
+    const request=incoming.at(-1) as string;
+    if(!Number.isFinite(Date.parse(request))||Math.abs(Date.now()-Date.parse(request))>600000)return null;
+    change={id:bill.id,requests:known.includes(request)?known:[...known,request]};
+  }
+  if(!change)return null;
+  return {...input,rev:before.rev,h:visible.h.map(bill=>bill.id===change.id
+    ?{...bill,printRequests:change.requests}:bill)};
+}
+
 function restoreLines(value:unknown,catalog:Item[]){
   if(!Array.isArray(value)||!value.length||value.length>100)throw Error('items');
   return value.map((line:Item)=>{

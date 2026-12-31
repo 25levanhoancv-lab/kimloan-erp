@@ -8,7 +8,7 @@ import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
 import {addPosExchangeLayout} from './pos-exchange-layout';
 import {markPosCheckout,newPosOrderId,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
-import {mergeStaffCheckout,staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
+import {mergeStaffCheckout,mergeStaffPrint,staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -128,12 +128,18 @@ async function relay(req:Request) {
         const submitted=JSON.parse(body.toString('utf8')) as SharedPosState|null;
         if(!submitted)return fail(400);
         staffSubmitted=submitted;
-        const checked=submitted.rev===state.rev?submitted:mergeStaffCheckout(state,submitted);
-        if(!checked)return fail(409);
+        const checked=submitted.rev===state.rev?submitted:mergeStaffCheckout(state,submitted)??mergeStaffPrint(state,submitted);
+        if(!checked){console.warn('POS nhân viên: xung đột trước khi lưu.');return fail(409);}
         merged=checked!==submitted;
         staffCommitted=staffSave(state,checked,actor.display_name);
         body=Buffer.from(JSON.stringify(staffCommitted));
-      }catch{return fail(403);}
+      }catch(error){
+        const code=error instanceof Error?error.message:'';
+        const reason=['revision','state','bill','locked','status','print','missing exchange','identity','date',
+          'exchange','items','catalog','total','exchange total','deleted bill','held'].includes(code)?code:'invalid';
+        console.warn('POS nhân viên: từ chối dữ liệu lưu (%s).',reason);
+        return fail(403);
+      }
     }
     if(notification&&!orderId&&previous===undefined){
       try{previous=await readPosState();}
@@ -142,7 +148,7 @@ async function relay(req:Request) {
     let upstream=await requestPos(path,req.method,body);
     if(upstream.status===409&&staffSubmitted){
       const latest=await readPosState() as SharedPosState;
-      const checked=mergeStaffCheckout(latest,staffSubmitted);
+      const checked=mergeStaffCheckout(latest,staffSubmitted)??mergeStaffPrint(latest,staffSubmitted);
       if(checked){
         previous=latest;
         staffCommitted=staffSave(latest,checked,actor.display_name);
@@ -150,6 +156,7 @@ async function relay(req:Request) {
         upstream=await requestPos(path,req.method,body);
         merged=true;
       }
+      if(upstream.status===409)console.warn('POS nhân viên: quầy cập nhật trong lúc lưu.');
     }
     if(upstream.status===503) return fail(503);
     if(path==='/') {
