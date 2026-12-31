@@ -21,6 +21,19 @@ export function staffView(state:SharedPosState){
   return {rev:state.rev,p:redact(state.p),h:redact(state.h),ops:{heldOrders:redact(state.ops?.heldOrders??[])}};
 }
 
+export function mergeStaffCheckout(before:SharedPosState,input:SharedPosState){
+  if(!Number.isSafeInteger(input.rev)||input.rev>=before.rev||!Array.isArray(input.h)||!input.h.length)return null;
+  const visible=staffView(before);
+  const [head,...history]=input.h;
+  if(!head?.id||head.status||head.exchangeFrom||before.h.some(bill=>bill.id===head.id)||
+    !isDeepStrictEqual(input.p,visible.p)||!isDeepStrictEqual(input.ops?.heldOrders??[],visible.ops.heldOrders))return null;
+  const existing=new Map(visible.h.map(bill=>[bill.id,bill]));
+  if(new Set(history.map(bill=>bill?.id)).size!==history.length||
+    !history.every(bill=>isDeepStrictEqual(existing.get(bill?.id),bill)))return null;
+  if(history.length===visible.h.length)return null;
+  return {...input,rev:before.rev,h:[head,...visible.h]};
+}
+
 function restoreLines(value:unknown,catalog:Item[]){
   if(!Array.isArray(value)||!value.length||value.length>100)throw Error('items');
   return value.map((line:Item)=>{
@@ -110,7 +123,11 @@ body>nav button:disabled { opacity:.45; cursor:not-allowed; }
 </script>`;
   const withoutDefaults=html.replace(/let defaults=\[[\s\S]*?\];function api\(/,'let defaults=[];function api(');
   if(withoutDefaults===html)throw Error('Mẫu quầy nhân viên chưa tương thích.');
-  return /<\/body\s*>/i.test(withoutDefaults)
-    ?withoutDefaults.replace(/<\/body\s*>/i,()=>locks+'</body>')
-    :withoutDefaults+locks;
+  const withSync=withoutDefaults.replace(
+    /rev=api\('POST',\{rev,p,h,ops\}(,newOrderId)?\)\.rev/,
+    (_match,orderArg:string|undefined)=>`const committed=api('POST',{rev,p,h,ops}${orderArg??''});rev=committed.rev;if(committed.erpStaffState){h=committed.erpStaffState.h;p=committed.erpStaffState.p;ops=committed.erpStaffState.ops}`,
+  );
+  return /<\/body\s*>/i.test(withSync)
+    ?withSync.replace(/<\/body\s*>/i,()=>locks+'</body>')
+    :withSync+locks;
 }

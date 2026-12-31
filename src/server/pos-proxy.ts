@@ -8,7 +8,7 @@ import {addPosOverviewLayout} from './pos-overview-layout';
 import {addPosSalesReport} from './pos-sales-dialog';
 import {addPosExchangeLayout} from './pos-exchange-layout';
 import {markPosCheckout,newPosOrderId,posTelegramConfig,posTelegramMessage,sendPosTelegram} from './pos-telegram';
-import {staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
+import {mergeStaffCheckout,staffDesk,staffSave,staffView,type SharedPosState} from './pos-staff-desk';
 
 const pos='https://th-i-trang-kim-loan.onrender.com';
 const runtime=globalThis as typeof globalThis & {pendingPos?: Map<string,number>};
@@ -115,6 +115,9 @@ async function relay(req:Request) {
     const orderId=req.headers.get('x-pos-new-order');
     const notification=write&&path==='/api/state'&&body?posTelegramConfig():null;
     let previous:unknown;
+    let staffSubmitted:SharedPosState|undefined;
+    let staffCommitted:SharedPosState|undefined;
+    let merged=false;
     if(actor.role==='staff'&&path==='/api/state'){
       const state=await readPosState() as SharedPosState;
       previous=state;
@@ -122,16 +125,32 @@ async function relay(req:Request) {
       if(!write)return Response.json(staffView(state),{headers});
       try{
         if(!body)return fail(400);
-        const submitted=JSON.parse(body.toString('utf8'));
-        if(submitted?.rev!==state.rev)return fail(409);
-        body=Buffer.from(JSON.stringify(staffSave(state,submitted,actor.display_name)));
+        const submitted=JSON.parse(body.toString('utf8')) as SharedPosState|null;
+        if(!submitted)return fail(400);
+        staffSubmitted=submitted;
+        const checked=submitted.rev===state.rev?submitted:mergeStaffCheckout(state,submitted);
+        if(!checked)return fail(409);
+        merged=checked!==submitted;
+        staffCommitted=staffSave(state,checked,actor.display_name);
+        body=Buffer.from(JSON.stringify(staffCommitted));
       }catch{return fail(403);}
     }
     if(notification&&!orderId&&previous===undefined){
       try{previous=await readPosState();}
       catch{console.warn('Telegram POS: chưa đối chiếu được đơn mới.');}
     }
-    const upstream=await requestPos(path,req.method,body);
+    let upstream=await requestPos(path,req.method,body);
+    if(upstream.status===409&&staffSubmitted){
+      const latest=await readPosState() as SharedPosState;
+      const checked=mergeStaffCheckout(latest,staffSubmitted);
+      if(checked){
+        previous=latest;
+        staffCommitted=staffSave(latest,checked,actor.display_name);
+        body=Buffer.from(JSON.stringify(staffCommitted));
+        upstream=await requestPos(path,req.method,body);
+        merged=true;
+      }
+    }
     if(upstream.status===503) return fail(503);
     if(path==='/') {
       if(!upstream.ok) return fail(502);
@@ -144,6 +163,17 @@ async function relay(req:Request) {
         'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
     }
     if(!upstream.headers.get('content-type')?.includes('application/json')) return fail(502);
+    if(upstream.ok&&merged&&staffCommitted){
+      const confirmation=await upstream.json();
+      if(!Number.isSafeInteger(confirmation.rev)||confirmation.rev<=staffCommitted.rev)return fail(502);
+      if(notification&&body){
+        const payload=body.toString('utf8');
+        const id=orderId||newPosOrderId(previous,payload);
+        const message=id?posTelegramMessage(payload,id):null;
+        if(message)after(async()=>{await sendPosTelegram(notification,message);});
+      }
+      return Response.json({...confirmation,erpStaffState:staffView({...staffCommitted,rev:confirmation.rev})},{headers});
+    }
     if(upstream.status===200&&notification&&body){
       const payload=body.toString('utf8');
       const id=orderId||newPosOrderId(previous,payload);

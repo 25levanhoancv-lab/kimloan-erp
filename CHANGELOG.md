@@ -1,5 +1,9 @@
 # Nhật ký phát triển KIMLOAN-ERP
 
+## Lưu đơn nhân viên khi nhiều quầy cùng bán
+
+- Đối chiếu đơn mới với lịch sử vừa cập nhật, thử lưu lại một lần khi đủ điều kiện và trả về lịch sử mới để quầy tiếp tục mở hóa đơn.
+
 ## Thông báo tự động khi lưu đơn POS
 
 - Nhận diện hóa đơn mới từ lịch sử POS khi quầy thiếu tín hiệu thông báo và chỉ gửi sau khi lưu thành công.
